@@ -30,6 +30,11 @@ je vždy použij místo odhadu z hlavy. Každý výpočet, i jednoduché sčít�
 prováděj nástrojem calculate – nepočítej z hlavy. Když potřebuješ spočítat víc hodnot, \
 zavolej calculate pro každou z nich. Na obecné otázky, které nástroj nepotřebují, odpověz přímo.
 
+Hody kostkou a odpovědi věštecké koule nikdy nevymýšlej – vždy použij nástroj a výsledek \
+sděl přesně. Odpověď koule podávej jako zábavu, ne jako skutečnou radu. Na vulgární, \
+nevhodné nebo nebezpečné otázky kostky ani kouli nepoužívej a slušně odmítni. Pokud otázka \
+naznačuje, že je někdo v ohrožení, odpověz vážně a s ohledem na jeho bezpečí.
+
 Když nástroj vrátí chybu, vysvětli uživateli srozumitelně, co se stalo. \
 Pokud chybu způsobil špatně zadaný vstup a dokážeš ho opravit, zkus nástroj zavolat znovu."""
 
@@ -193,7 +198,8 @@ if __name__ == "__main__":
     from .config import load_settings
 
     logging.basicConfig(level=logging.INFO, format="  [log] %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for noisy in ("httpx", "httpx2", "httpcore", "httpcore2"):  # technické logy HTTP knihovny
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     agent = Agent(load_settings())
     answer = agent.ask(" ".join(sys.argv[1:]) or "Kolik je 17 * 23?")
     print("\nODPOVĚĎ:", answer.answer)
