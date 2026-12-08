@@ -23,10 +23,12 @@ def usage():
 class ScriptedClient:
     def __init__(self, responses):
         self.responses = list(responses)
+        self.calls = []
         self.messages = SimpleNamespace(create=self._create)
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
     def _create(self, **params):
+        self.calls.append(params)
         return self.responses.pop(0)
 
 
@@ -104,3 +106,87 @@ def test_invalid_request_rejected(client):
 
 def test_reset(client):
     assert client.post("/api/reset", json={"session_id": SESSION}).json() == {"ok": True}
+
+
+def test_magic_ball_answers_without_llm(client):
+    response = client.post("/api/magic-ball", json={"question": "Vyhraju zítra zápas?"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["answer_type"] in ("kladná", "neutrální", "záporná")
+    assert data["answer"]
+
+
+def test_magic_ball_blocks_rude_question(client):
+    response = client.post("/api/magic-ball", json={"question": "Je můj šéf kokot?"})
+    assert response.status_code == 400
+    assert "neodpovídá" in response.json()["detail"]
+
+
+def test_magic_ball_too_short_question(client):
+    response = client.post("/api/magic-ball", json={"question": "  a "})
+    assert response.status_code == 400
+
+
+def test_info_lists_models(client):
+    ids = [m["id"] for m in client.get("/api/info").json()["models"]]
+    assert "claude-haiku-5-5" in ids and "claude-sonnet-5-5" in ids
+
+
+def test_chat_uses_selected_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(history, "HISTORY_DIR", tmp_path / "history")
+    fake = ScriptedClient(calculator_then_answer())
+    app = create_app(SETTINGS, agent_factory=lambda: Agent(SETTINGS, client=fake))
+    response = TestClient(app).post(
+        "/api/chat", json={"session_id": SESSION, "message": "2+2?", "model": "claude-haiku-5-5"})
+    answer = [data for event, data in parse_sse(response.text) if event == "answer"][0]
+    assert answer["model"] == "claude-haiku-5-5"
+    assert {call["model"] for call in fake.calls} == {"claude-haiku-5-5"}
+    assert all("fallbacks" not in call for call in fake.calls)  # Haiku fallback nemá
+
+
+def test_chat_rejects_unknown_model(client):
+    response = client.post(
+        "/api/chat", json={"session_id": SESSION, "message": "ahoj", "model": "gpt-5"})
+    assert response.status_code == 400
+
+
+def test_outfit_simulation_hot_day(client):
+    response = client.post("/api/outfit/simulate", json={"temperature": 40, "sun": True})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["level"] == "horko"
+    assert any("kraťasy" in c["item"] for c in data["clothes"])
+
+
+def test_outfit_simulation_cold_rain_becomes_snow(client):
+    data = client.post("/api/outfit/simulate", json={"temperature": -3, "rain": True}).json()
+    assert any("kluzké" in tip for tip in data["tips"])
+
+
+def test_outfit_simulation_validates_range(client):
+    assert client.post("/api/outfit/simulate", json={"temperature": 80}).status_code == 422
+
+
+def test_outfit_unknown_city_is_400(client, monkeypatch):
+    from tool_agent.tools import weather
+    monkeypatch.setattr(weather, "_get_json", lambda url, params: {})
+    response = client.post("/api/outfit", json={"city": "Xyzzy"})
+    assert response.status_code == 400
+    assert "nenašel" in response.json()["detail"]
+
+
+def test_outfit_passes_time_to_tool(client, monkeypatch):
+    from tool_agent.tools import TOOLS_BY_NAME
+    from tool_agent.tools import outfit as outfit_module
+    seen = {}
+
+    def fake(args):
+        seen.update(args.model_dump())
+        return {"ok": True}
+
+    monkeypatch.setitem(TOOLS_BY_NAME, "outfit_advice",
+                        outfit_module.Tool(name="outfit_advice", description="x",
+                                           input_model=outfit_module.OutfitInput, func=fake))
+    response = client.post("/api/outfit", json={"city": " Praha ", "hour": 18, "duration_hours": 2})
+    assert response.status_code == 200
+    assert seen == {"city": "Praha", "country_code": None, "day_offset": 0, "hour": 18, "duration_hours": 2}

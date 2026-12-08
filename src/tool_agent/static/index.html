@@ -4,143 +4,596 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asistent s nástroji</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #6b7280; --border: #e3e6eb;
-    --accent: #3b5bdb; --accent-soft: #edf1ff; --ok: #2f9e44; --err: #e03131; --err-soft: #fff0f0;
-    --user: #3b5bdb; --code: #f1f3f5;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14161b; --panel: #1c1f26; --text: #e6e8ec; --muted: #9aa1ad; --border: #2c313b;
-      --accent: #7b93ff; --accent-soft: #232a40; --ok: #51cf66; --err: #ff6b6b; --err-soft: #3a1f22;
-      --user: #4c6ef5; --code: #262a33;
-    }
+    --bg: #0b0d1a;
+    --glass: rgba(255, 255, 255, .055);
+    --glass-strong: rgba(255, 255, 255, .09);
+    --line: rgba(255, 255, 255, .11);
+    --text: #eef0fb;
+    --muted: #9aa0c3;
+    --accent: #8b7bff;
+    --grad: linear-gradient(135deg, #7c6bff 0%, #b06bff 50%, #ff7bc0 100%);
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --err: #fb7185;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-    background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column;
+    margin: 0; color: var(--text); background: var(--bg);
+    font: 15px/1.55 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
   }
-  header {
-    display: flex; align-items: center; gap: 12px; padding: 12px 20px;
-    background: var(--panel); border-bottom: 1px solid var(--border);
+  /* barevné „mlhoviny“ v pozadí */
+  body::before, body::after {
+    content: ""; position: fixed; z-index: -1; border-radius: 50%; filter: blur(90px); opacity: .55;
+    animation: drift 24s ease-in-out infinite alternate;
   }
-  header h1 { font-size: 17px; margin: 0; }
-  .badge {
-    font-size: 12px; color: var(--muted); border: 1px solid var(--border);
-    border-radius: 999px; padding: 2px 10px;
+  body::before { width: 620px; height: 620px; left: -160px; top: -180px; background: #4b2fd6; }
+  body::after { width: 560px; height: 560px; right: -160px; bottom: -200px; background: #0e7490; animation-delay: -12s; }
+  @keyframes drift { to { transform: translate(80px, 60px) scale(1.12); } }
+  .stars {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 72% 12%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 38% 68%, #fff, transparent), radial-gradient(1px 1px at 88% 58%, #fff, transparent),
+      radial-gradient(1px 1px at 22% 88%, #fff, transparent), radial-gradient(1.5px 1.5px at 58% 38%, #fff, transparent),
+      radial-gradient(1px 1px at 92% 92%, #fff, transparent), radial-gradient(1px 1px at 5% 50%, #fff, transparent);
   }
-  header button { margin-left: auto; }
-  button {
-    font: inherit; border: 1px solid var(--border); background: var(--panel); color: var(--text);
-    border-radius: 8px; padding: 6px 14px; cursor: pointer;
-  }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .5; cursor: default; }
 
-  main { flex: 1; overflow-y: auto; padding: 24px 20px; }
-  .thread { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  /* ------------------------------------------------------------------ hlavička */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 12px 22px;
+    background: rgba(11, 13, 26, .55); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+    position: relative; z-index: 20;   /* okénko s nástroji musí být nad obsahem */
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; white-space: nowrap; }
+  .logo-mark {
+    width: 34px; height: 34px; border-radius: 11px; background: var(--grad);
+    display: grid; place-items: center; font-size: 18px; box-shadow: 0 6px 20px rgba(140, 100, 255, .45);
+  }
+  .logo .title {
+    background: linear-gradient(90deg, #fff, #c9c2ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tabs {
+    display: flex; gap: 4px; padding: 4px; margin-left: 10px;
+    background: var(--glass); border: 1px solid var(--line); border-radius: 999px;
+  }
+  .tab {
+    border: 0; background: transparent; padding: 6px 16px; border-radius: 999px; color: var(--muted);
+    transition: background .2s, color .2s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--grad); color: #fff; box-shadow: 0 4px 14px rgba(140, 100, 255, .4); }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line); background: var(--glass);
+    border-radius: 999px; padding: 3px 11px; white-space: nowrap;
+  }
+  .model-pick {
+    display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 4px 2px 12px;
+    border: 1px solid var(--line); background: var(--glass); border-radius: 999px;
+  }
+  .model-pick:hover { border-color: rgba(167, 139, 250, .5); }
+  .model-pick select {
+    font: inherit; color: var(--text); background: transparent; border: 0; outline: 0;
+    padding: 5px 6px; cursor: pointer;
+  }
+  .model-pick option { background: #1a1d33; color: var(--text); }
+  .tools-info { position: relative; }
+  .badge-btn { cursor: help; font: inherit; font-size: 12px; transition: border-color .2s, color .2s; }
+  .badge-btn:hover, .tools-info.open .badge-btn { color: var(--text); border-color: rgba(167, 139, 250, .6); }
+  .tools-pop {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 50; width: 360px; max-height: 70vh; overflow-y: auto;
+    padding: 14px; border-radius: 18px; background: rgba(22, 24, 46, .97); backdrop-filter: blur(18px);
+    border: 1px solid rgba(167, 139, 250, .35); box-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+    opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .18s, transform .18s, visibility .18s;
+  }
+  .tools-pop::before {   /* šipka k tlačítku */
+    content: ""; position: absolute; top: -7px; right: 34px; width: 12px; height: 12px; transform: rotate(45deg);
+    background: rgba(22, 24, 46, .97); border-left: 1px solid rgba(167, 139, 250, .35); border-top: 1px solid rgba(167, 139, 250, .35);
+  }
+  .tools-info:hover .tools-pop, .tools-info:focus-within .tools-pop, .tools-info.open .tools-pop {
+    opacity: 1; visibility: visible; transform: none;
+  }
+  .tools-pop-head { font-weight: 700; margin: 0 4px 10px; }
+  .tools-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .tools-pop li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; }
+  .tools-pop li:hover { background: rgba(255, 255, 255, .05); }
+  .tools-pop .ti { font-size: 18px; line-height: 1.3; }
+  .tools-pop .tn { font-weight: 600; font-size: 13.5px; }
+  .tools-pop .td { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .tools-pop-foot { margin: 10px 4px 0; padding-top: 10px; border-top: 1px solid var(--line); color: #6f7499; font-size: 12px; }
+  .ghost {
+    border: 1px solid var(--line); background: var(--glass); border-radius: 999px; padding: 6px 14px;
+    transition: background .2s, border-color .2s;
+  }
+  .ghost:hover:not(:disabled) { background: var(--glass-strong); border-color: rgba(255, 255, 255, .25); }
+
+  .view { flex: 1; min-height: 0; display: none; flex-direction: column; }
+  .view.active { display: flex; }
+
+  /* ----------------------------------------------------------------------- chat */
+  #scroll { flex: 1; overflow-y: auto; padding: 28px 20px 10px; scroll-behavior: smooth; }
+  #scroll::-webkit-scrollbar, #ball-view::-webkit-scrollbar { width: 10px; }
+  #scroll::-webkit-scrollbar-thumb, #ball-view::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .12); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
+  }
+  .thread { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+  .empty { text-align: center; margin-top: 4vh; animation: rise .5s ease-out; }
+  .empty .hero-icon { font-size: 46px; filter: drop-shadow(0 8px 24px rgba(160, 120, 255, .6)); }
+  .empty h2 {
+    font-size: 30px; margin: 8px 0 6px; letter-spacing: -.5px;
+    background: linear-gradient(90deg, #fff 20%, #c4b5fd 60%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .empty p { color: var(--muted); margin: 0; }
+  .examples {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;
+    margin-top: 28px; text-align: left;
+  }
+  .example {
+    display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; text-align: left;
+    background: var(--glass); border: 1px solid var(--line); border-radius: 16px;
+    transition: transform .18s, background .18s, border-color .18s;
+  }
+  .example:hover { transform: translateY(-3px); background: var(--glass-strong); border-color: rgba(167, 139, 250, .5); }
+  .example .icon { font-size: 22px; line-height: 1.2; }
+  .example b { display: block; font-size: 13px; color: #c4b5fd; font-weight: 600; margin-bottom: 2px; }
+  .example .q { font-size: 14px; color: var(--text); }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
   .msg-user {
-    align-self: flex-end; max-width: 75%; background: var(--user); color: #fff;
-    padding: 10px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap;
+    align-self: flex-end; max-width: 75%; padding: 11px 16px; white-space: pre-wrap;
+    background: var(--grad); color: #fff; border-radius: 20px 20px 6px 20px;
+    box-shadow: 0 8px 24px rgba(150, 100, 255, .3); animation: rise .3s ease-out;
   }
-  .msg-bot {
-    align-self: stretch; background: var(--panel); border: 1px solid var(--border);
-    border-radius: 14px; padding: 14px 16px;
+  .msg-bot { display: flex; gap: 12px; align-items: flex-start; animation: rise .3s ease-out; }
+  .avatar {
+    flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #1f2547, #2b1f4f); border: 1px solid var(--line); font-size: 18px;
   }
-  .status { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
-  .spinner {
-    width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent);
-    border-radius: 50%; animation: spin .8s linear infinite;
+  .bubble {
+    flex: 1; min-width: 0; padding: 14px 18px; border-radius: 6px 20px 20px 20px;
+    background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px);
   }
-  @keyframes spin { to { transform: rotate(360deg); } }
 
-  .tools { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .status { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: bounce 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; background: #b06bff; }
+  .dots i:nth-child(3) { animation-delay: .3s; background: #ff7bc0; }
+  @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-6px); opacity: 1; } }
+
+  .tools { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
   .tools:empty { display: none; }
   details.tool {
-    border: 1px solid var(--border); border-radius: 8px; background: var(--accent-soft);
-    font-size: 13px; animation: appear .25s ease-out;
+    border: 1px solid rgba(139, 123, 255, .28); border-radius: 12px; background: rgba(124, 107, 255, .08);
+    font-size: 13px; animation: rise .25s ease-out; overflow: hidden;
   }
-  details.tool.error { background: var(--err-soft); border-color: var(--err); }
-  @keyframes appear { from { opacity: 0; transform: translateY(-4px); } }
-  details.tool summary {
-    cursor: pointer; padding: 6px 10px; display: flex; gap: 8px; align-items: baseline;
-    list-style: none;
-  }
+  details.tool.error { background: rgba(251, 113, 133, .08); border-color: rgba(251, 113, 133, .45); }
+  details.tool summary { cursor: pointer; padding: 8px 12px; display: flex; gap: 10px; align-items: center; list-style: none; }
   details.tool summary::-webkit-details-marker { display: none; }
-  .tool-name { font-weight: 600; font-family: ui-monospace, Consolas, monospace; }
+  details.tool summary:hover { background: rgba(255, 255, 255, .03); }
+  .tool-icon { font-size: 16px; }
+  .tool-name { font-weight: 600; color: #d6d0ff; white-space: nowrap; }
+  .tool-tech { font-size: 11px; color: #6f7499; font-family: "Cascadia Code", ui-monospace, Consolas, monospace; }
   .tool-args { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-  .tool-state { white-space: nowrap; }
-  .tool-state.ok { color: var(--ok); }
-  .tool-state.err { color: var(--err); }
+  .tool-state { white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+  .tool-state.ok { color: var(--ok); background: rgba(74, 222, 128, .1); }
+  .tool-state.err { color: var(--err); background: rgba(251, 113, 133, .12); }
+  .chevron { color: var(--muted); transition: transform .2s; font-size: 16px; }
+  details[open] .chevron { transform: rotate(90deg); }
   details.tool pre {
-    margin: 0 10px 10px; padding: 8px; background: var(--panel); border-radius: 6px;
-    overflow-x: auto; font-size: 12px; max-height: 300px;
+    margin: 0 12px 12px; padding: 10px 12px; background: rgba(0, 0, 0, .3); border-radius: 8px;
+    overflow-x: auto; font-size: 12px; max-height: 300px; font-family: "Cascadia Code", ui-monospace, Consolas, monospace;
   }
-  .label { margin: 4px 10px 2px; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .label { margin: 6px 12px 4px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 
+  .answer { animation: rise .3s ease-out; }
   .answer p { margin: 0 0 10px; }
   .answer p:last-child { margin-bottom: 0; }
+  .answer strong { color: #fff; }
   .answer ul, .answer ol { margin: 0 0 10px; padding-left: 22px; }
-  .answer code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
-  .answer table { border-collapse: collapse; margin: 0 0 10px; font-size: 14px; }
-  .answer th, .answer td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
-  .answer th { background: var(--code); }
+  .answer li::marker { color: var(--accent); }
+  .answer code { background: rgba(255, 255, 255, .08); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  .answer table { border-collapse: collapse; margin: 4px 0 12px; font-size: 14px; }
+  .answer th, .answer td { border-bottom: 1px solid var(--line); padding: 7px 12px; text-align: left; }
+  .answer th { background: rgba(124, 107, 255, .18); font-weight: 600; }
+  .answer tr:last-child td { border-bottom: 0; }
   .answer.error { color: var(--err); }
-  .stats { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .stats { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .stat { font-size: 11.5px; color: var(--muted); padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, .05); }
 
-  .empty { text-align: center; color: var(--muted); margin-top: 8vh; }
-  .empty h2 { color: var(--text); font-size: 20px; margin-bottom: 6px; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
-  .examples button { font-size: 13px; border-radius: 999px; }
-
-  footer { background: var(--panel); border-top: 1px solid var(--border); padding: 12px 20px; }
-  form { max-width: 820px; margin: 0 auto; display: flex; gap: 10px; }
-  textarea {
-    flex: 1; font: inherit; resize: none; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text); height: 46px;
+  .composer { padding: 14px 20px 18px; }
+  #form {
+    max-width: 860px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; padding: 8px 8px 8px 18px;
+    background: rgba(20, 22, 42, .75); backdrop-filter: blur(16px);
+    border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+    transition: border-color .2s, box-shadow .2s;
   }
-  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #form:focus-within { border-color: rgba(167, 139, 250, .6); box-shadow: 0 12px 40px rgba(124, 107, 255, .25); }
+  textarea {
+    flex: 1; font: inherit; resize: none; border: 0; outline: 0; background: transparent; color: var(--text);
+    padding: 9px 0; height: 42px; max-height: 160px;
+  }
+  textarea::placeholder, #ball-input::placeholder { color: #6f7499; }
+  .send {
+    width: 42px; height: 42px; flex: none; border: 0; border-radius: 14px; background: var(--grad); color: #fff;
+    font-size: 18px; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(150, 100, 255, .45);
+    transition: transform .15s;
+  }
+  .send:hover:not(:disabled) { transform: scale(1.06); }
+  .hint { text-align: center; color: #6f7499; font-size: 12px; margin-top: 8px; }
+
+  /* ------------------------------------------------------------- věštecká koule */
+  #ball-view { overflow-y: auto; align-items: center; padding: 26px 20px 40px; }
+  .oracle { width: 100%; max-width: 620px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .oracle h2 {
+    font-size: 30px; margin: 0 0 4px; letter-spacing: -.5px;
+    background: linear-gradient(90deg, #c4b5fd, #f0abfc, #93c5fd); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .oracle .sub { color: var(--muted); margin: 0 0 26px; }
+
+  .stage { position: relative; width: 300px; height: 300px; margin-bottom: 26px; flex: none; }
+  .aura {
+    position: absolute; inset: -40px; border-radius: 50%; filter: blur(40px); opacity: .55;
+    background: radial-gradient(circle, var(--aura, #7c6bff) 0%, transparent 65%);
+    animation: pulse 4s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: .85; transform: scale(1.05); } }
+  .ball {
+    position: absolute; inset: 0; border: 0; padding: 0; border-radius: 50%;
+    background:
+      radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 16%),
+      radial-gradient(circle at 50% 120%, rgba(124, 107, 255, .35) 0%, transparent 55%),
+      radial-gradient(circle at 40% 35%, #3a3d5c 0%, #15162a 45%, #05050b 75%);
+    box-shadow: inset -20px -30px 60px rgba(0, 0, 0, .8), inset 10px 10px 40px rgba(255, 255, 255, .06), 0 30px 60px rgba(0, 0, 0, .6);
+    display: grid; place-items: center;
+    animation: float 6s ease-in-out infinite;
+  }
+  @keyframes float { 50% { translate: 0 -10px; } }
+  .ball.shaking { animation: shake .9s cubic-bezier(.36, .07, .19, .97); }
+  @keyframes shake {
+    10%, 90% { transform: translate(-3px, 1px) rotate(-2deg); }
+    20%, 80% { transform: translate(6px, -2px) rotate(3deg); }
+    30%, 50%, 70% { transform: translate(-10px, 3px) rotate(-5deg); }
+    40%, 60% { transform: translate(10px, -3px) rotate(5deg); }
+  }
+  .window {
+    width: 170px; height: 170px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #1a1f5c 0%, #0a0c2b 70%);
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, .9), 0 0 0 6px rgba(0, 0, 0, .35);
+  }
+  .triangle {
+    /* střed trojúhelníku (1/3 výšky od horní hrany) posunut do středu kruhu → rohy nevyčnívají */
+    width: 118px; height: 102px; clip-path: polygon(50% 100%, 0 0, 100% 0); translate: 0 17px;
+    background: linear-gradient(180deg, var(--tri, #3b42c4), #1b1f7a);
+    display: flex; align-items: flex-start; justify-content: center; padding: 12px 28px 0;
+    color: #fff; font-size: 12px; font-weight: 600; line-height: 1.25;
+    text-shadow: 0 0 10px rgba(180, 200, 255, .9);
+    transition: opacity .35s, transform .5s;
+  }
+  .triangle.hidden { opacity: 0; transform: scale(.6) rotate(-20deg); }
+  .triangle.eight { font-size: 54px; padding-top: 4px; text-shadow: 0 0 18px rgba(180, 200, 255, .9); }
+  .triangle span { display: block; max-height: 60px; overflow: hidden; }
+
+  .result { min-height: 58px; margin-bottom: 18px; }
+  .result .big { font-size: 22px; font-weight: 700; animation: rise .4s ease-out; }
+  .result .type { display: inline-block; margin-top: 4px; font-size: 12px; padding: 2px 10px; border-radius: 999px; }
+  .type.kladná { color: var(--ok); background: rgba(74, 222, 128, .12); }
+  .type.neutrální { color: var(--warn); background: rgba(251, 191, 36, .12); }
+  .type.záporná { color: var(--err); background: rgba(251, 113, 133, .12); }
+  .result .blocked { color: var(--err); animation: rise .4s ease-out; }
+  .result .repeat {
+    display: inline-block; margin-top: 6px; font-size: 13px; color: var(--warn); padding: 4px 12px;
+    border-radius: 999px; background: rgba(251, 191, 36, .1); animation: rise .4s ease-out;
+  }
+
+  #ball-form {
+    width: 100%; display: flex; gap: 10px; align-items: flex-end; padding: 8px 8px 8px 18px;
+    background: rgba(20, 22, 42, .75); border: 1px solid var(--line); border-radius: 22px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+  }
+  #ball-form:focus-within { border-color: rgba(240, 171, 252, .6); }
+  #ball-input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit;
+    resize: none; padding: 10px 0; height: 44px; max-height: 140px; line-height: 1.5;
+  }
+  .ball-count { width: 100%; text-align: right; font-size: 11.5px; color: #6f7499; margin-top: 4px; padding-right: 10px; }
+  .ball-count.full { color: var(--warn); }
+  .ask-ball {
+    border: 0; border-radius: 15px; padding: 10px 18px; color: #fff; font-weight: 600; white-space: nowrap;
+    background: linear-gradient(135deg, #7c3aed, #db2777); box-shadow: 0 6px 18px rgba(219, 39, 119, .35);
+  }
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  .idea { font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); }
+  .idea:hover { background: var(--glass-strong); }
+
+  .past { width: 100%; margin-top: 30px; text-align: left; }
+  .past h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 10px; }
+  .past ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .past li {
+    display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px;
+    background: var(--glass); border: 1px solid var(--line); animation: rise .3s ease-out;
+  }
+  .past .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.kladná { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .dot.neutrální { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  .dot.záporná { background: var(--err); box-shadow: 0 0 10px var(--err); }
+  .past .q { flex: 1; color: var(--muted); font-size: 14px; }
+  .past .a { font-weight: 600; font-size: 14px; text-align: right; }
+  .disclaimer { color: #6f7499; font-size: 12px; margin-top: 22px; }
+
+
+  /* --------------------------------------------------------------- co na sebe */
+  #outfit-view { overflow-y: auto; align-items: center; padding: 26px 20px 40px; }
+  #outfit-view::-webkit-scrollbar { width: 10px; }
+  #outfit-view::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .12); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
+  }
+  .wardrobe { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; }
+  .wardrobe h2 {
+    font-size: 30px; margin: 0 0 4px; letter-spacing: -.5px; text-align: center;
+    background: linear-gradient(90deg, #fde68a, #fdba74, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .wardrobe .sub { color: var(--muted); margin: 0 0 20px; text-align: center; }
+  .modes { display: flex; gap: 4px; padding: 4px; background: var(--glass); border: 1px solid var(--line); border-radius: 999px; margin-bottom: 18px; }
+  .mode { border: 0; background: transparent; color: var(--muted); padding: 7px 16px; border-radius: 999px; }
+  .mode.active { background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; }
+  .panel {
+    width: 100%; padding: 18px; border-radius: 20px; background: rgba(20, 22, 42, .75);
+    border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+  }
+  .city-row { display: flex; gap: 10px; }
+  .city-row input {
+    flex: 1; min-width: 0; font: inherit; color: var(--text); background: rgba(255, 255, 255, .05);
+    border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; outline: 0;
+  }
+  .city-row input:focus { border-color: rgba(253, 186, 116, .7); }
+  .warm-btn {
+    border: 0; border-radius: 14px; padding: 10px 20px; color: #fff; font-weight: 600; white-space: nowrap;
+    background: linear-gradient(135deg, #f59e0b, #ec4899); box-shadow: 0 6px 18px rgba(236, 72, 153, .35);
+  }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    font-size: 13px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--glass); color: var(--muted); transition: all .15s;
+  }
+  .chip:hover:not(:disabled) { color: var(--text); }
+  .chip:disabled { opacity: .35; text-decoration: line-through; }
+  .times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .times-label { font-size: 13px; color: var(--muted); }
+  .times .days { margin-top: 0; }
+  .time-pick { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .time-pick select {
+    font: inherit; color: var(--text); background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
+    border-radius: 10px; padding: 4px 8px; outline: 0;
+  }
+  .time-pick select:disabled { opacity: .4; }
+  .time-pick option { background: #1a1d33; }
+  .chip.on { background: rgba(253, 186, 116, .18); border-color: rgba(253, 186, 116, .7); color: #fff; }
+
+  .sim-temp { text-align: center; font-size: 56px; font-weight: 800; line-height: 1.1; margin: 4px 0 10px; }
+  .sim-temp small { font-size: 22px; font-weight: 600; color: var(--muted); }
+  input[type=range] {
+    width: 100%; appearance: none; height: 10px; border-radius: 999px; outline: 0;
+    background: linear-gradient(90deg, #60a5fa 0%, #a5f3fc 35%, #86efac 55%, #fde047 72%, #fb923c 85%, #ef4444 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+  }
+  input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; cursor: pointer; }
+  .scale { display: flex; justify-content: space-between; color: #6f7499; font-size: 12px; margin: 6px 2px 14px; }
+  .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  .outfit-result { width: 100%; margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .outfit-msg { text-align: center; color: var(--muted); margin-top: 18px; }
+  .outfit-msg.err { color: var(--err); }
+  .weather-card {
+    display: flex; align-items: center; gap: 18px; padding: 18px 20px; border-radius: 20px;
+    background: var(--level-bg, var(--glass)); border: 1px solid var(--line); animation: rise .35s ease-out;
+  }
+  .weather-card .big-emoji { font-size: 52px; line-height: 1; }
+  .weather-card .place { font-weight: 700; font-size: 18px; }
+  .weather-card .when { color: var(--muted); font-size: 13px; }
+  .weather-card .temps { margin-left: auto; text-align: right; }
+  .weather-card .tmax { font-size: 34px; font-weight: 800; }
+  .weather-card .tmin { color: var(--muted); font-size: 13px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .fact { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .25); }
+  .level-badge {
+    display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .3); margin-bottom: 4px;
+  }
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 4px 2px 0; }
+  .clothes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cloth {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 14px 10px;
+    border-radius: 16px; background: var(--glass); border: 1px solid var(--line); font-size: 13.5px;
+    animation: rise .35s ease-out backwards;
+  }
+  .cloth .e { font-size: 34px; height: 42px; display: grid; place-items: center; }
+  .tips { display: flex; flex-direction: column; gap: 8px; }
+  .tip {
+    padding: 11px 14px; border-radius: 14px; background: rgba(253, 186, 116, .07);
+    border: 1px solid rgba(253, 186, 116, .22); font-size: 14px; animation: rise .35s ease-out backwards;
+  }
+
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; padding: 10px 14px; }
+    .header-right .badge { display: none; }
+    .tabs { margin-left: 0; order: 3; width: 100%; justify-content: center; }
+    .stage { width: 240px; height: 240px; }
+    .window { width: 136px; height: 136px; }
+    .triangle { width: 96px; height: 83px; translate: 0 14px; font-size: 10px; padding: 9px 22px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<div class="stars"></div>
+
 <header>
-  <h1>🤖 Asistent s nástroji</h1>
-  <span class="badge" id="model">…</span>
-  <span class="badge" id="tool-count"></span>
-  <button id="reset" type="button">Nová konverzace</button>
+  <div class="logo"><div class="logo-mark">✨</div><span class="title">Asistent s nástroji</span></div>
+  <nav class="tabs">
+    <button class="tab active" data-view="chat" type="button">💬 Chat</button>
+    <button class="tab" data-view="ball" type="button">🔮 Věštecká koule</button>
+    <button class="tab" data-view="outfit" type="button">👕 Co na sebe</button>
+  </nav>
+  <div class="header-right">
+    <label class="model-pick" title="Který model Claude odpovídá. Haiku je levnější, Sonnet chytřejší.">
+      🧠 <select id="model"></select>
+    </label>
+    <div class="tools-info">
+      <button class="badge badge-btn" id="tool-count" type="button" aria-haspopup="true" aria-controls="tools-pop"></button>
+      <div class="tools-pop" id="tools-pop" role="tooltip">
+        <div class="tools-pop-head">🧰 Co asistent umí</div>
+        <ul id="tools-list"></ul>
+        <div class="tools-pop-foot">Claude si sám vybere, který nástroj na tvou otázku použije.</div>
+      </div>
+    </div>
+    <button class="ghost" id="reset" type="button">＋ Nová konverzace</button>
+  </div>
 </header>
 
-<main id="scroll">
-  <div class="thread" id="thread">
-    <div class="empty" id="empty">
-      <h2>Na co se chceš zeptat?</h2>
-      <div>Claude sám rozhodne, jestli použije nástroj. Průběh uvidíš živě.</div>
-      <div class="examples" id="examples"></div>
+<!-- ================================================================== CHAT -->
+<section class="view active" id="chat-view">
+  <main id="scroll">
+    <div class="thread" id="thread">
+      <div class="empty" id="empty">
+        <div class="hero-icon">✨</div>
+        <h2>Na co se chceš zeptat?</h2>
+        <p>Ptej se normálně, jako kamaráda. Když bude potřeba, Claude si sám sáhne po kalkulačce, kurzech, počasí a dalších pomocnících – uvidíš to živě.</p>
+        <div class="examples" id="examples"></div>
+      </div>
     </div>
+  </main>
+  <div class="composer">
+    <form id="form">
+      <textarea id="input" placeholder="Napiš dotaz…" autofocus></textarea>
+      <button class="send" id="send" type="submit" title="Odeslat">➤</button>
+    </form>
+    <div class="hint">Enter = odeslat · Shift+Enter = nový řádek</div>
   </div>
-</main>
+</section>
 
-<footer>
-  <form id="form">
-    <textarea id="input" placeholder="Napiš dotaz… (Enter = odeslat, Shift+Enter = nový řádek)" autofocus></textarea>
-    <button class="primary" id="send" type="submit">Odeslat</button>
-  </form>
-</footer>
+<!-- ======================================================== VĚŠTECKÁ KOULE -->
+<section class="view" id="ball-view">
+  <div class="oracle">
+    <h2>Věštecká koule</h2>
+    <p class="sub">Napiš otázku, na kterou se dá odpovědět ano/ne, a klikni na kouli. Ona ti poradí, co dělat. 😉</p>
+
+    <div class="stage">
+      <div class="aura" id="aura"></div>
+      <button class="ball" id="ball" type="button" title="Zatřes koulí">
+        <span class="window"><span class="triangle eight" id="triangle"><span>8</span></span></span>
+      </button>
+    </div>
+
+    <div class="result" id="result"></div>
+
+    <form id="ball-form">
+      <textarea id="ball-input" maxlength="300" rows="1" placeholder="Např. Vyhraju zítra zápas?"></textarea>
+      <button class="ask-ball" id="ask-ball" type="submit">🔮 Zeptat se</button>
+    </form>
+    <div class="ball-count" id="ball-count">0 / 300</div>
+    <div class="ideas" id="ideas"></div>
+
+    <div class="past" id="past" hidden>
+      <h3>Poslední věštby</h3>
+      <ul id="past-list"></ul>
+    </div>
+    <div class="disclaimer">Jen pro zábavu – koule odpovídá náhodně. Na vážná rozhodnutí se jí neptej. 😉</div>
+  </div>
+</section>
+
+<!-- =========================================================== CO NA SEBE -->
+<section class="view" id="outfit-view">
+  <div class="wardrobe">
+    <h2>Co si vzít na sebe?</h2>
+    <p class="sub">Podle předpovědi počasí ti poradím oblečení a na co si dát pozor.</p>
+
+    <div class="modes">
+      <button class="mode active" data-mode="forecast" type="button">📍 Podle předpovědi</button>
+      <button class="mode" data-mode="simulate" type="button">🧪 Vyzkoušej si</button>
+    </div>
+
+    <div class="panel" id="forecast-panel">
+      <form class="city-row" id="outfit-form">
+        <input id="outfit-city" maxlength="100" placeholder="Město, např. Praha" autocomplete="off">
+        <button class="warm-btn" type="submit">👕 Poradit</button>
+      </form>
+      <div class="days" id="days"></div>
+      <div class="times">
+        <span class="times-label">🕒 Kdy jdeš ven?</span>
+        <div class="days" id="times"></div>
+        <label class="time-pick">přesně
+          <select id="hour-select"><option value="">--</option></select>
+        </label>
+        <label class="time-pick">na
+          <select id="duration-select">
+            <option value="1">1 h</option><option value="2">2 h</option><option value="3" selected>3 h</option>
+            <option value="5">5 h</option><option value="8">8 h</option><option value="12">12 h</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="panel" id="simulate-panel" hidden>
+      <div class="sim-temp"><span id="sim-value">20</span><small> °C</small></div>
+      <input type="range" id="sim-temp" min="-20" max="45" step="1" value="20">
+      <div class="scale"><span>-20 °C</span><span>0</span><span>15</span><span>30</span><span>45 °C</span></div>
+      <div class="toggles">
+        <button class="chip" data-flag="sun" type="button">☀️ Slunečno</button>
+        <button class="chip" data-flag="rain" type="button">🌧️ Prší / sněží</button>
+        <button class="chip" data-flag="wind" type="button">💨 Fouká</button>
+      </div>
+    </div>
+
+    <div class="outfit-result" id="outfit-result"></div>
+  </div>
+</section>
 
 <script>
 const EXAMPLES = [
-  "Kolik je 15 % z 2 499 Kč?",
-  "Jaké je teď počasí v Praze, Brně a Ostravě?",
-  "Kolik stojí hotel z tycoon katalogu v eurech a za kolik měsíců se zaplatí?",
-  "Kdo má dnes svátek?",
-  "Jaký den v týdnu byl 16. 8. 454?",
-  "Hoď 1d20+3 a zeptej se věštecké koule, jestli porazím draka.",
-  "Převeď 100 ABC na koruny.",
+  ["🧮", "Spočítej", "Kolik je 15 % z 2 499 Kč?"],
+  ["👕", "Oblečení", "Co si mám zítra vzít na sebe v Brně?"],
+  ["🌤️", "Počasí", "Jaké je počasí v Praze, Brně a Ostravě?"],
+  ["💐", "Jmeniny", "Kdo má dnes svátek?"],
+  ["🎄", "Odpočet", "Kolik dní zbývá do Vánoc?"],
+  ["📜", "Cesta do minulosti", "Jaký den v týdnu byl 16. srpna 454?"],
+  ["🏢", "Podnikání ve hře", "Kolik stojí hotel z herního katalogu v eurech a za jak dlouho se zaplatí?"],
+  ["🎲", "Kostka a koule", "Hoď za mě kostkou a zeptej se věštecké koule, jestli dnes vyhraju."],
+  ["🤔", "Co když to nejde?", "Kolik je 100 ABC v korunách?"],
 ];
+
+// Lidské názvy nástrojů (technický název se ukáže jen malým písmem vedle)
+const TOOLS_UI = {
+  calculate: ["🧮", "Kalkulačka", "Spočítá příklady, procenta i odmocniny – Claude nepočítá z hlavy."],
+  convert_currency: ["💱", "Převod měn", "Převádí měny podle dnešního kurzu České národní banky."],
+  get_current_datetime: ["🕒", "Aktuální čas", "Zjistí dnešní datum a přesný čas."],
+  date_info: ["📅", "Informace o datu", "Jaký den v týdnu bylo jakékoli datum, i před 1 500 lety."],
+  date_difference: ["📏", "Rozdíl mezi daty", "Kolik dní a týdnů je mezi dvěma daty."],
+  add_days: ["➕", "Posun data", "Jaké datum bude za X dní (nebo bylo před X dny)."],
+  same_weekday_years: ["🔁", "Stejný den v týdnu", "Ve kterých letech připadl den na stejný den v týdnu."],
+  tycoon_catalog: ["🏢", "Herní katalog firem", "Vymyšlené firmy z tycoon hry – ceny, zisky, zaměstnanci."],
+  roll_dice: ["🎲", "Hod kostkou", "Hodí kostkami, třeba jednou šestistěnnou nebo dvacetistěnnou."],
+  magic_ball: ["🔮", "Věštecká koule", "Náhodná odpověď ano / možná / ne – jen pro zábavu."],
+  name_days: ["💐", "Jmeniny", "Kdo má kdy svátek a kdy slaví konkrétní jméno."],
+  weather: ["🌤️", "Počasí", "Aktuální počasí a předpověď na 7 dní pro jakékoli město."],
+  outfit_advice: ["👕", "Co na sebe", "Poradí oblečení podle předpovědi a času, kdy jdeš ven."],
+};
+
+const BALL_IDEAS = ["Dám si dneska pizzu?", "Vyjde mi zítřek?", "Mám jít večer ven?", "Vyhraje můj tým?"];
 
 const $ = (id) => document.getElementById(id);
 const thread = $("thread"), input = $("input"), send = $("send");
@@ -161,6 +614,18 @@ function el(tag, className, text) {
 }
 
 function scrollDown() { $("scroll").scrollTop = $("scroll").scrollHeight; }
+
+// --------------------------------------------------------------------- záložky
+const VIEW_HASH = {chat: "", ball: "#koule", outfit: "#obleceni"};
+function showView(name) {
+  for (const tab of document.querySelectorAll(".tab")) tab.classList.toggle("active", tab.dataset.view === name);
+  for (const view of Object.keys(VIEW_HASH)) $(`${view}-view`).classList.toggle("active", view === name);
+  $("reset").style.visibility = name === "chat" ? "visible" : "hidden";
+  window.history.replaceState(null, "", VIEW_HASH[name] || location.pathname);
+  ({chat: input, ball: $("ball-input"), outfit: $("outfit-city")})[name].focus();
+  if (name === "outfit" && !$("outfit-result").children.length && !$("forecast-panel").hidden) adviseForecast();
+}
+for (const tab of document.querySelectorAll(".tab")) tab.addEventListener("click", () => showView(tab.dataset.view));
 
 // ---------------------------------------------------------- jednoduchý Markdown
 function escapeHtml(text) {
@@ -216,17 +681,19 @@ function toolCard(call) {
   const summary = el("summary");
   const args = Object.entries(call.input || {}).map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ");
   summary.append(
-    el("span", "", "🔧"),
-    el("span", "tool-name", call.name),
+    el("span", "tool-icon", (TOOLS_UI[call.name] || ["🔧"])[0]),
+    el("span", "tool-name", (TOOLS_UI[call.name] || [, call.name])[1]),
+    el("span", "tool-tech", call.name),
     el("span", "tool-args", args),
     el("span", "tool-state " + (call.is_error ? "err" : "ok"), (call.is_error ? "✗ chyba · " : "✓ ") + call.duration_ms + " ms"),
+    el("span", "chevron", "›"),
   );
-  card.append(summary, el("div", "label", "vstup"), el("pre", "", JSON.stringify(call.input, null, 2)),
-              el("div", "label", call.is_error ? "chyba" : "výsledek"), el("pre", "", prettyJson(call.output)));
+  card.append(summary, el("div", "label", "co Claude nástroji poslal"), el("pre", "", JSON.stringify(call.input, null, 2)),
+              el("div", "label", call.is_error ? "chyba, kterou nástroj vrátil" : "co nástroj vrátil"), el("pre", "", prettyJson(call.output)));
   return card;
 }
 
-// --------------------------------------------------------------------- odeslání
+// ---------------------------------------------------------------- odeslání (chat)
 function setBusy(value) {
   busy = value;
   send.disabled = value;
@@ -237,16 +704,21 @@ async function ask(question) {
   if (busy || !question.trim()) return;
   $("empty")?.remove();
   setBusy(true);
+  $("model").disabled = true;
   input.value = "";
+  input.style.height = "";
 
   thread.append(el("div", "msg-user", question));
   const bot = el("div", "msg-bot");
+  const bubble = el("div", "bubble");
   const status = el("div", "status");
-  const spinner = el("span", "spinner");
+  const dots = el("span", "dots");
+  dots.append(el("i"), el("i"), el("i"));
   const statusText = el("span", "", "Claude přemýšlí…");
-  status.append(spinner, statusText);
+  status.append(dots, statusText);
   const tools = el("div", "tools");
-  bot.append(tools, status);
+  bubble.append(tools, status);
+  bot.append(el("div", "avatar", "✨"), bubble);
   thread.append(bot);
   scrollDown();
 
@@ -259,18 +731,24 @@ async function ask(question) {
       status.remove();
       const answer = el("div", "answer");
       answer.innerHTML = renderMarkdown(data.answer);
-      const cost = data.cost_usd == null ? "" : ` · ≈ ${data.cost_usd.toFixed(3)} $`;
-      bot.append(answer, el("div", "stats",
-        `${data.llm_calls}× LLM · ${data.tool_calls}× nástroj · ${data.tokens.toLocaleString("cs-CZ")} tokenů${cost}`));
+      const stats = el("div", "stats");
+      stats.append(
+        el("span", "stat", `🤖 ${modelLabel(data.model)}`),
+        el("span", "stat", `🧠 ${data.llm_calls}× LLM`),
+        el("span", "stat", `🔧 ${data.tool_calls}× nástroj`),
+        el("span", "stat", `🔤 ${data.tokens.toLocaleString("cs-CZ")} tokenů`),
+      );
+      if (data.cost_usd != null) stats.append(el("span", "stat", `💵 ≈ ${data.cost_usd.toFixed(3)} $`));
+      bubble.append(answer, stats);
     },
-    error: (data) => { status.remove(); bot.append(el("div", "answer error", "❌ " + data.message)); },
+    error: (data) => { status.remove(); bubble.append(el("div", "answer error", "❌ " + data.message)); },
   };
 
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({session_id: sessionId, message: question}),
+      body: JSON.stringify({session_id: sessionId, message: question, model: $("model").value || null}),
     });
     if (!response.ok) {
       const detail = (await response.json().catch(() => ({}))).detail;
@@ -297,15 +775,19 @@ async function ask(question) {
     handlers.error({message: error.message || "Spojení se serverem selhalo."});
   } finally {
     setBusy(false);
+    $("model").disabled = false;
     scrollDown();
     input.focus();
   }
 }
 
-// ----------------------------------------------------------------------- události
 $("form").addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); }
+});
+input.addEventListener("input", () => {  // pole roste s textem
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 160) + "px";
 });
 $("reset").addEventListener("click", async () => {
   await fetch("/api/reset", {method: "POST", headers: {"Content-Type": "application/json"},
@@ -314,17 +796,349 @@ $("reset").addEventListener("click", async () => {
   location.reload();
 });
 
-for (const example of EXAMPLES) {
-  const button = el("button", "", example);
+for (const [icon, title, question] of EXAMPLES) {
+  const button = el("button", "example");
   button.type = "button";
-  button.addEventListener("click", () => ask(example));
+  const text = el("div");
+  text.append(el("b", "", title), el("span", "q", question));
+  button.append(el("span", "icon", icon), text);
+  button.addEventListener("click", () => ask(question));
   $("examples").append(button);
 }
 
-fetch("/api/info").then((r) => r.json()).then((info) => {
-  $("model").textContent = info.model;
-  $("tool-count").textContent = `${info.tools.length} nástrojů`;
+// -------------------------------------------------------------- věštecká koule
+// Volá přímo nástroj magic_ball přes /api/magic-ball – bez Clauda, zdarma a hned.
+const AURA = {kladná: "#22c55e", neutrální: "#f59e0b", záporná: "#f43f5e"};
+const TRIANGLE = {kladná: "#15803d", neutrální: "#b45309", záporná: "#be123c"};
+let shaking = false;
+
+// Pojistka: stejnou otázku nejde v jedné session (= dokud nezavřeš záložku) položit znovu.
+// Koule si pamatuje svou odpověď v sessionStorage, takže to neobejde ani F5.
+const asked = JSON.parse(sessionStorage.getItem("ballAnswers") || "[]");
+
+function questionKey(text) {  // "Vyhraje můj tým?" == "vyhraje muj   tym"
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function showAnswer(answer, type) {
+  setTriangle(answer);
+  $("triangle").style.setProperty("--tri", TRIANGLE[type]);
+  $("aura").style.setProperty("--aura", AURA[type]);
+}
+
+function setTriangle(text, isBig = false) {
+  const triangle = $("triangle");
+  triangle.classList.toggle("eight", isBig);
+  triangle.replaceChildren(el("span", "", text));
+}
+
+async function askBall(question) {
+  question = question.trim();
+  if (shaking) return;
+  if (question.length < 3) {
+    $("result").replaceChildren(el("div", "blocked", "Nejdřív napiš otázku (aspoň 3 znaky)."));
+    $("ball-input").focus();
+    return;
+  }
+  const previous = asked.find((item) => item.key === questionKey(question));
+  if (previous) {
+    showAnswer(previous.answer, previous.type);
+    $("result").replaceChildren(
+      el("div", "big", previous.answer),
+      el("div", "repeat", "🙅 Na tohle už jsem odpověděla. Osud se nemění – zkus jinou otázku. 😉"),
+    );
+    return;
+  }
+  shaking = true;
+  $("ask-ball").disabled = true;
+  const ball = $("ball"), triangle = $("triangle");
+  triangle.classList.add("hidden");
+  $("result").replaceChildren();
+  ball.classList.remove("shaking");
+  void ball.offsetWidth;            // restart animace
+  ball.classList.add("shaking");
+
+  const [response] = await Promise.all([
+    fetch("/api/magic-ball", {method: "POST", headers: {"Content-Type": "application/json"},
+                              body: JSON.stringify({question})})
+      .then(async (r) => ({ok: r.ok, data: await r.json().catch(() => ({}))}))
+      .catch(() => ({ok: false, data: {detail: "Spojení se serverem selhalo."}})),
+    new Promise((resolve) => setTimeout(resolve, 950)),   // ať si koule pořádně zatřese
+  ]);
+
+  ball.classList.remove("shaking");
+  if (response.ok) {
+    const {answer, answer_type: type} = response.data;
+    showAnswer(answer, type);
+    $("result").replaceChildren(el("div", "big", answer), el("div", `type ${type}`, `odpověď ${type}`));
+    asked.push({key: questionKey(question), question, answer, type});
+    sessionStorage.setItem("ballAnswers", JSON.stringify(asked));
+    addPast(question, answer, type);
+  } else {
+    setTriangle("?", true);
+    triangle.style.removeProperty("--tri");
+    $("aura").style.setProperty("--aura", "#7c6bff");
+    const detail = response.data.detail;
+    $("result").replaceChildren(el("div", "blocked", typeof detail === "string" ? detail : "Koule teď mlčí."));
+  }
+  requestAnimationFrame(() => triangle.classList.remove("hidden"));
+  $("ask-ball").disabled = false;
+  shaking = false;
+}
+
+function addPast(question, answer, type) {
+  const item = el("li");
+  item.append(el("span", `dot ${type}`), el("span", "q", question), el("span", "a", answer));
+  const list = $("past-list");
+  list.prepend(item);
+  while (list.children.length > 8) list.lastChild.remove();
+  $("past").hidden = false;
+}
+
+$("ball-form").addEventListener("submit", (e) => { e.preventDefault(); askBall($("ball-input").value); });
+function resizeBallInput() {   // pole roste s textem, aby byla vidět celá otázka
+  const box = $("ball-input");
+  box.style.height = "auto";
+  box.style.height = Math.min(box.scrollHeight, 140) + "px";
+  const count = box.value.length;
+  $("ball-count").textContent = `${count} / 300`;
+  $("ball-count").classList.toggle("full", count >= 280);
+}
+$("ball-input").addEventListener("input", resizeBallInput);
+$("ball-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askBall($("ball-input").value); }
 });
+$("ball").addEventListener("click", () => askBall($("ball-input").value));
+for (const idea of BALL_IDEAS) {
+  const button = el("button", "idea", idea);
+  button.type = "button";
+  button.addEventListener("click", () => { $("ball-input").value = idea; resizeBallInput(); askBall(idea); });
+  $("ideas").append(button);
+}
+for (const item of asked.slice(-8)) addPast(item.question, item.answer, item.type);  // po F5
+
+// ------------------------------------------------------------------------ start
+// Okénko s nástroji: najetí myší / Tab otevírá přes CSS, kliknutí (dotyk) přepíná.
+$("tool-count").addEventListener("click", (e) => { e.stopPropagation(); $("tool-count").parentElement.classList.toggle("open"); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".tools-info")) $("tool-count").parentElement.classList.remove("open");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { $("tool-count").parentElement.classList.remove("open"); $("tool-count").blur(); }
+});
+
+// Výběr modelu: pamatuje se v rámci session, jde přepnout i uprostřed konverzace.
+let modelLabels = {};
+function modelLabel(id) { return (modelLabels[id] || id || "").split(" · ")[0]; }
+$("model").addEventListener("change", () => sessionStorage.setItem("model", $("model").value));
+
+fetch("/api/info").then((r) => r.json()).then((info) => {
+  for (const {id, label} of info.models) {
+    modelLabels[id] = label;
+    const option = el("option", "", label);
+    option.value = id;
+    $("model").append(option);
+  }
+  const saved = sessionStorage.getItem("model");
+  $("model").value = saved && modelLabels[saved] ? saved : info.model;
+  $("tool-count").textContent = `🧰 ${info.tools.length} nástrojů`;
+  // seznam v pořadí TOOLS_UI; neznámý nový nástroj se ukáže aspoň s technickým názvem
+  const names = [...Object.keys(TOOLS_UI).filter((n) => info.tools.includes(n)),
+                 ...info.tools.filter((n) => !TOOLS_UI[n])];
+  for (const name of names) {
+    const [icon, label, desc] = TOOLS_UI[name] || ["🔧", name, ""];
+    const item = el("li");
+    const text = el("div");
+    text.append(el("div", "tn", label), el("div", "td", desc));
+    item.append(el("span", "ti", icon), text);
+    $("tools-list").append(item);
+  }
+});
+// ------------------------------------------------------------------ co na sebe
+// Volá nástroj outfit_advice přímo (bez Clauda). Režim „Vyzkoušej si“ používá jen pravidla.
+const LEVEL_STYLE = {
+  "horko":     ["🥵", "linear-gradient(135deg, rgba(239,68,68,.35), rgba(249,115,22,.25))"],
+  "teplo":     ["☀️", "linear-gradient(135deg, rgba(249,115,22,.3), rgba(250,204,21,.2))"],
+  "příjemně":  ["🌤️", "linear-gradient(135deg, rgba(34,197,94,.28), rgba(250,204,21,.15))"],
+  "chladněji": ["🍂", "linear-gradient(135deg, rgba(20,184,166,.28), rgba(59,130,246,.2))"],
+  "zima":      ["🧥", "linear-gradient(135deg, rgba(59,130,246,.32), rgba(99,102,241,.22))"],
+  "chladno":   ["🥶", "linear-gradient(135deg, rgba(96,165,250,.35), rgba(165,243,252,.15))"],
+  "mráz":      ["❄️", "linear-gradient(135deg, rgba(186,230,253,.3), rgba(99,102,241,.28))"],
+};
+const WEEKDAY_SHORT = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
+let dayOffset = 0;
+let outHour = null;   // null = celý den
+const TIME_SLOTS = [[null, "☀️ Celý den"], [7, "🌅 Ráno 7:00"], [10, "🌤️ Dopoledne 10:00"],
+                    [14, "😎 Odpoledne 14:00"], [18, "🌆 Večer 18:00"], [21, "🌙 Noc 21:00"]];
+const simFlags = {sun: false, rain: false, wind: false};
+
+// Zimní pletená čepice s bambulí – jako emoji neexistuje, tak ji kreslíme (SVG).
+function beanieIcon() {
+  const wrap = el("span", "e");
+  wrap.innerHTML = `<svg width="40" height="40" viewBox="0 0 64 64" aria-label="zimní čepice">
+    <circle cx="32" cy="11" r="8" fill="#f8fafc"/><circle cx="29" cy="9" r="3" fill="#fff"/>
+    <path d="M10 44 C10 26 20 17 32 17 C44 17 54 26 54 44 Z" fill="#e11d48"/>
+    <path d="M18 42 C19 31 24 23 32 21 M32 21 C40 23 45 31 46 42 M32 21 V43" stroke="#be123c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M14 34 H50" stroke="#fda4af" stroke-width="3" stroke-dasharray="4 4"/>
+    <rect x="7" y="42" width="50" height="13" rx="6" fill="#fb7185"/>
+    <path d="M13 44 V53 M19 44 V53 M25 44 V53 M31 44 V53 M37 44 V53 M43 44 V53 M49 44 V53" stroke="#e11d48" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>`;
+  return wrap;
+}
+
+function renderOutfit(data, header) {
+  const [emoji, background] = LEVEL_STYLE[data.level] || ["👕", ""];
+  const card = el("div", "weather-card");
+  card.style.setProperty("--level-bg", background);
+  const info = el("div");
+  info.append(el("div", "level-badge", data.level), el("div", "place", header.title), el("div", "when", header.subtitle));
+  if (header.facts?.length) {
+    const facts = el("div", "facts");
+    for (const fact of header.facts) facts.append(el("span", "fact", fact));
+    info.append(facts);
+  }
+  const temps = el("div", "temps");
+  temps.append(el("div", "tmax", header.temp), el("div", "tmin", header.tempNote || ""));
+  card.append(el("div", "big-emoji", emoji), info, temps);
+
+  const clothes = el("div", "clothes");
+  data.clothes.forEach((c, i) => {
+    const item = el("div", "cloth");
+    item.style.animationDelay = `${i * 40}ms`;
+    item.append(c.icon === "beanie" ? beanieIcon() : el("span", "e", c.emoji), el("span", "", c.item));
+    clothes.append(item);
+  });
+  const tipsBox = el("div", "tips");
+  data.tips.forEach((t, i) => {
+    const tip = el("div", "tip", t);
+    tip.style.animationDelay = `${150 + i * 60}ms`;
+    tipsBox.append(tip);
+  });
+  $("outfit-result").replaceChildren(card, el("div", "section-title", "Vezmi si"), clothes,
+                                     el("div", "section-title", "Nezapomeň"), tipsBox);
+}
+
+async function postJson(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Něco se pokazilo, zkus to znovu.");
+  return data;
+}
+
+async function adviseForecast() {
+  const city = $("outfit-city").value.trim();
+  if (city.length < 2) { $("outfit-result").replaceChildren(el("div", "outfit-msg err", "Napiš název města.")); return; }
+  sessionStorage.setItem("outfitCity", city);
+  $("outfit-result").replaceChildren(el("div", "outfit-msg", "⏳ Zjišťuji předpověď…"));
+  try {
+    const d = await postJson("/api/outfit", {city, day_offset: dayOffset, hour: outHour,
+                                             duration_hours: Number($("duration-select").value)});
+    const w = d.weather;
+    const [y, m, day] = d.date.split("-").map(Number);
+    const feels = w.feels_like_c == null ? "" : ` · pocitově ${Math.round(w.feels_like_c)} °C`;
+    renderOutfit(d, {
+      title: [d.location.name, d.location.country].filter(Boolean).join(", "),
+      subtitle: `${d.weekday} ${day}. ${m}. ${y} · 🕒 ${d.time_window} · ${w.description}`,
+      temp: `${Math.round(w.temperature_max_c)} °C`,
+      tempNote: `nejníž ${Math.round(w.temperature_min_c)} °C${feels}`,
+      facts: [`🌧️ déšť ${Math.round(w.precipitation_probability_pct)} %`, `💨 vítr až ${Math.round(w.wind_max_kmh)} km/h`,
+              `☀️ UV ${Math.round(w.uv_index_max)}`],
+    });
+  } catch (error) {
+    $("outfit-result").replaceChildren(el("div", "outfit-msg err", "❌ " + error.message));
+  }
+}
+
+let simTimer;
+function adviseSimulated() {
+  const temperature = Number($("sim-temp").value);
+  $("sim-value").textContent = temperature;
+  clearTimeout(simTimer);
+  simTimer = setTimeout(async () => {   // počkej, až se posuvník zastaví
+    try {
+      const d = await postJson("/api/outfit/simulate", {temperature, ...simFlags});
+      const weather = [simFlags.sun && "slunečno", simFlags.rain && (temperature <= 1 ? "sněží" : "prší"),
+                       simFlags.wind && "fouká"].filter(Boolean).join(", ") || "bez zvláštností";
+      renderOutfit(d, {title: "Vymyšlené počasí", subtitle: weather, temp: `${temperature} °C`, tempNote: "simulace"});
+    } catch (error) {
+      $("outfit-result").replaceChildren(el("div", "outfit-msg err", "❌ " + error.message));
+    }
+  }, 120);
+}
+
+function setMode(mode) {
+  for (const b of document.querySelectorAll(".mode")) b.classList.toggle("active", b.dataset.mode === mode);
+  $("forecast-panel").hidden = mode !== "forecast";
+  $("simulate-panel").hidden = mode !== "simulate";
+  $("outfit-result").replaceChildren();
+  if (mode === "simulate") adviseSimulated(); else if ($("outfit-city").value.trim()) adviseForecast();
+}
+for (const b of document.querySelectorAll(".mode")) b.addEventListener("click", () => setMode(b.dataset.mode));
+
+const today = new Date();
+for (let i = 0; i < 7; i++) {
+  const d = new Date(today); d.setDate(today.getDate() + i);
+  const label = i === 0 ? "Dnes" : i === 1 ? "Zítra" : `${WEEKDAY_SHORT[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`;
+  const chip = el("button", "chip" + (i === 0 ? " on" : ""), label);
+  chip.type = "button";
+  chip.addEventListener("click", () => {
+    dayOffset = i;
+    for (const c of $("days").children) c.classList.toggle("on", c === chip);
+    refreshTimes();
+    if ($("outfit-city").value.trim()) adviseForecast();
+  });
+  $("days").append(chip);
+}
+
+// Výběr času: rychlé volby + přesná hodina. Dnes už proběhlé časy jsou zašedlé.
+function setHour(hour) {
+  outHour = hour;
+  for (const c of $("times").children) c.classList.toggle("on", c.dataset.hour === String(hour));
+  $("hour-select").value = hour == null ? "" : String(hour);
+  $("duration-select").disabled = hour == null;
+}
+function refreshTimes() {
+  const nowHour = new Date().getHours();
+  for (const c of $("times").children) {
+    const hour = c.dataset.hour === "null" ? null : Number(c.dataset.hour);
+    c.disabled = dayOffset === 0 && hour != null && hour < nowHour;
+  }
+  for (const o of $("hour-select").options) o.disabled = dayOffset === 0 && o.value !== "" && Number(o.value) < nowHour;
+  if (dayOffset === 0 && outHour != null && outHour < nowHour) setHour(null);
+}
+for (const [hour, label] of TIME_SLOTS) {
+  const chip = el("button", "chip", label);
+  chip.type = "button";
+  chip.dataset.hour = String(hour);
+  chip.addEventListener("click", () => { setHour(hour); adviseForecast(); });
+  $("times").append(chip);
+}
+for (let h = 0; h < 24; h++) {
+  const option = el("option", "", `${h}:00`);
+  option.value = String(h);
+  $("hour-select").append(option);
+}
+$("hour-select").addEventListener("change", () => {
+  setHour($("hour-select").value === "" ? null : Number($("hour-select").value));
+  adviseForecast();
+});
+$("duration-select").addEventListener("change", () => { if (outHour != null) adviseForecast(); });
+setHour(null);
+refreshTimes();
+$("outfit-city").value = sessionStorage.getItem("outfitCity") || "Praha";
+$("outfit-form").addEventListener("submit", (e) => { e.preventDefault(); adviseForecast(); });
+$("sim-temp").addEventListener("input", adviseSimulated);
+for (const chip of document.querySelectorAll("[data-flag]")) {
+  chip.addEventListener("click", () => {
+    simFlags[chip.dataset.flag] = !simFlags[chip.dataset.flag];
+    chip.classList.toggle("on", simFlags[chip.dataset.flag]);
+    adviseSimulated();
+  });
+}
+
+if (location.hash === "#koule") showView("ball");
+if (location.hash === "#obleceni") showView("outfit");
 </script>
 </body>
 </html>

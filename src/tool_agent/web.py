@@ -17,26 +17,56 @@ import logging
 import queue
 import threading
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import anthropic
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import history
 from .agent import Agent, ToolCall
 from .config import Settings
+from .tools import TOOLS_BY_NAME
+from .tools.base import ToolError
+from .tools.outfit import recommend
 
 log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+# Modely, mezi kterými jde ve webu přepínat (model z .env se přidá automaticky).
+WEB_MODELS = {
+    "claude-haiku-5-5": "Haiku 5.5 · nejlevnější",
+    "claude-sonnet-5-5": "Sonnet 5.5 · chytřejší",
+}
+
 
 class ChatRequest(BaseModel):
     session_id: str = Field(min_length=8, max_length=64)
     message: str = Field(min_length=1, max_length=4000)
+    model: str | None = None  # None = model z .env
+
+
+class MagicBallRequest(BaseModel):
+    question: str = Field(max_length=300)
+
+
+class OutfitRequest(BaseModel):
+    city: str = Field(max_length=100)
+    day_offset: int = Field(default=0, ge=0, le=6)
+    hour: int | None = Field(default=None, ge=0, le=23)
+    duration_hours: int = Field(default=3, ge=1, le=12)
+
+
+class OutfitSimulation(BaseModel):
+    """Režim „Vyzkoušej si“: vlastní počasí místo předpovědi."""
+
+    temperature: float = Field(ge=-30, le=50)
+    rain: bool = False
+    wind: bool = False
+    sun: bool = False
 
 
 class ResetRequest(BaseModel):
@@ -67,6 +97,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
     from .cli import api_error_message, estimate_cost  # sdílené formátování s CLI
 
     make_agent = agent_factory or (lambda: Agent(settings))
+    models = {settings.model: settings.model, **WEB_MODELS}
     sessions: dict[str, Session] = {}
     sessions_lock = threading.Lock()
     app = FastAPI(title="Asistent s nástroji")
@@ -83,7 +114,11 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
 
     @app.get("/api/info")
     def info() -> dict:
-        return {"model": settings.model, "tools": sorted(make_agent().tools)}
+        return {
+            "model": settings.model,
+            "models": [{"id": model_id, "label": label} for model_id, label in models.items()],
+            "tools": sorted(make_agent().tools),
+        }
 
     @app.post("/api/reset")
     def reset(request: ResetRequest) -> dict:
@@ -93,8 +128,46 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
             session.history_path = history.new_path()
         return {"ok": True}
 
+    @app.post("/api/magic-ball")
+    def magic_ball(request: MagicBallRequest) -> dict:
+        """Záložka „Věštecká koule“: volá nástroj přímo, bez LLM (zdarma a hned)."""
+        try:
+            return TOOLS_BY_NAME["magic_ball"].run({"question": request.question.strip()})
+        except ToolError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except ValidationError:
+            raise HTTPException(400, "Otázka musí mít 3 až 300 znaků.") from None
+
+    @app.post("/api/outfit")
+    def outfit(request: OutfitRequest) -> dict:
+        """Záložka „Co na sebe“: nástroj outfit_advice napřímo, bez LLM."""
+        try:
+            return TOOLS_BY_NAME["outfit_advice"].run(
+                {**request.model_dump(), "city": request.city.strip()}
+            )
+        except ToolError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except ValidationError:
+            raise HTTPException(400, "Zadej název města (aspoň 2 znaky).") from None
+
+    @app.post("/api/outfit/simulate")
+    def outfit_simulate(request: OutfitSimulation) -> dict:
+        t = request.temperature
+        return recommend(
+            temp_max=t,
+            temp_min=t - 6,
+            rain_probability=80 if request.rain else 0,
+            rain_mm=5 if request.rain else 0,
+            wind_kmh=45 if request.wind else 10,
+            uv_index=8 if request.sun else 2,
+            weather_code=73 if request.rain and t <= 1 else None,  # pod nulou místo deště sníh
+        )
+
     @app.post("/api/chat")
     def chat(request: ChatRequest) -> StreamingResponse:
+        model = request.model or settings.model
+        if model not in models:
+            raise HTTPException(400, f"Neznámý model '{model}'.")
         session = get_session(request.session_id)
         if not session.lock.acquire(blocking=False):
             raise HTTPException(409, "Agent ještě zpracovává předchozí dotaz.")
@@ -103,6 +176,8 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
 
         def work() -> None:
             agent = session.agent
+            # Model jde přepnout i uprostřed konverzace – historie zůstává stejná.
+            agent.settings = replace(agent.settings, model=model)
             agent.on_step = lambda step: events.put(_sse("step", {"step": step}))
             agent.on_tool_call = lambda call: events.put(_sse("tool", _tool_call_data(call)))
             try:
@@ -115,12 +190,13 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
                             "llm_calls": result.llm_calls,
                             "tool_calls": len(result.tool_calls),
                             "tokens": result.input_tokens + result.output_tokens,
-                            "cost_usd": estimate_cost(result, settings.model),
+                            "cost_usd": estimate_cost(result, model),
+                            "model": model,
                         },
                     )
                 )
                 try:
-                    history.save(session.history_path, agent.messages, settings.model)
+                    history.save(session.history_path, agent.messages, model)
                 except Exception as exc:  # uložení historie nesmí pokazit odpověď uživateli
                     log.warning("Historii se nepodařilo uložit: %s", exc)
             except anthropic.APIError as exc:
