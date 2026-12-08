@@ -75,13 +75,16 @@ class Agent:
         tools: list[Tool] = ALL_TOOLS,
         client=None,
         on_tool_call: Callable[[ToolCall], None] | None = None,
+        on_step: Callable[[int], None] | None = None,
     ):
         self.settings = settings
         self.client = client or anthropic.Anthropic()  # klíč si SDK vezme z ANTHROPIC_API_KEY
         self.tools = {tool.name: tool for tool in tools}
         self.tool_schemas = [tool.schema() for tool in tools]
         self.messages: list[dict] = []  # historie konverzace (navazující dotazy ji sdílejí)
-        self.on_tool_call = on_tool_call  # volitelné: hlásí každé volání nástroje (pro výpis v CLI)
+        # Volitelná hlášení průběhu (pro výpis v CLI a živý průběh na webu):
+        self.on_tool_call = on_tool_call  # po každém spuštění nástroje
+        self.on_step = on_step  # před každým voláním LLM (číslo kroku)
 
     def reset(self) -> None:
         self.messages = []
@@ -105,6 +108,8 @@ class Agent:
 
         for step in range(1, self.settings.max_steps + 1):
             log.info("Krok %d: volám LLM (%s)", step, self.settings.model)
+            if self.on_step:
+                self.on_step(step)
             response = self._call_llm()
             result.llm_calls += 1
             result.stop_reason = response.stop_reason

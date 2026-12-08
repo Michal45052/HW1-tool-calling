@@ -5,9 +5,11 @@ description = "LLM asistent, který sám rozhoduje, kdy použít nástroje (tool
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.18.0",
+    "fastapi>=0.165.2",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "tzdata>=2026.6",
+    "uvicorn>=0.56.0",
 ]
 
 [project.scripts]
@@ -25,5 +27,6 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
 ]

@@ -3,6 +3,7 @@
   uv run tool-agent chat                 interaktivní chat (konverzace se ukládají do history/)
   uv run tool-agent chat --pokracuj      naváže na poslední uloženou konverzaci
   uv run tool-agent ask "dotaz"          jeden dotaz
+  uv run tool-agent web                  webové rozhraní s živým průběhem (http://127.0.0.1:8000)
   uv run tool-agent scenarios            testovací scénáře ze zadání (volá skutečné API)
   uv run tool-agent scenarios --only 1,5 jen vybrané scénáře
   přepínač -v / --verbose                podrobný log kroků i do terminálu
@@ -213,6 +214,23 @@ def cmd_chat(settings: Settings, resume: bool) -> int:
     return 0
 
 
+def cmd_web(settings: Settings, port: int, open_browser: bool) -> int:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .web import create_app
+
+    url = f"http://127.0.0.1:{port}"
+    print(f"🌐 Webové rozhraní běží na {url}  (ukončíš Ctrl+C)")
+    if open_browser:
+        threading.Timer(1.5, webbrowser.open, args=[url]).start()
+    # host 127.0.0.1 = dostupné jen z tohoto počítače
+    uvicorn.run(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
+    return 0
+
+
 def cmd_scenarios(settings: Settings, only: str | None) -> int:
     selected = SCENARIOS
     if only:
@@ -267,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     ask = commands.add_parser("ask", help="jeden dotaz")
     ask.add_argument("question", nargs="+", help="text dotazu")
+    web = commands.add_parser("web", help="webové rozhraní na http://127.0.0.1:8000")
+    web.add_argument("--port", type=int, default=8000, help="port serveru (výchozí 8000)")
+    web.add_argument("--no-browser", action="store_true", help="neotevírat prohlížeč")
     scenarios = commands.add_parser("scenarios", help="spustí testovací scénáře (volá API)")
     scenarios.add_argument("--only", help="jen vybrané scénáře, např. --only 1,5")
     args = parser.parse_args(argv)
@@ -282,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ask(settings, " ".join(args.question))
     if args.command == "chat":
         return cmd_chat(settings, resume=args.pokracuj)
+    if args.command == "web":
+        return cmd_web(settings, args.port, open_browser=not args.no_browser)
     return cmd_scenarios(settings, args.only)
 
 
