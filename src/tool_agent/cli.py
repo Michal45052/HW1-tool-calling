@@ -1,6 +1,7 @@
 """Příkazová řádka aplikace.
 
-  uv run tool-agent chat                 interaktivní chat (pamatuje si konverzaci)
+  uv run tool-agent chat                 interaktivní chat (konverzace se ukládají do history/)
+  uv run tool-agent chat --pokracuj      naváže na poslední uloženou konverzaci
   uv run tool-agent ask "dotaz"          jeden dotaz
   uv run tool-agent scenarios            testovací scénáře ze zadání (volá skutečné API)
   uv run tool-agent scenarios --only 1,5 jen vybrané scénáře
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import anthropic
 
+from . import history
 from .agent import Agent, AgentResult, ToolCall
 from .config import ConfigError, Settings, load_settings
 from .scenarios import SCENARIOS, check
@@ -120,24 +122,74 @@ def cmd_ask(settings: Settings, question: str) -> int:
     return 0
 
 
-def cmd_chat(settings: Settings) -> int:
+CHAT_HELP = """Příkazy:
+  /historie   seznam uložených konverzací
+  /nacti N    načte konverzaci číslo N a pokračuje v ní
+  /novy       nová konverzace
+  /konec      ukončit
+"""
+
+
+def _print_history_list() -> list[history.ConversationInfo]:
+    conversations = history.list_conversations()[:20]
+    if not conversations:
+        print("  (zatím žádné uložené konverzace)\n")
+        return conversations
+    for number, info in enumerate(conversations, start=1):
+        print(f"  {number:>2}. {info.updated[:16].replace('T', ' ')}  "
+              f"({info.questions}× dotaz)  {_short(info.first_question, 50)}")
+    print()
+    return conversations
+
+
+def cmd_chat(settings: Settings, resume: bool) -> int:
     agent = Agent(settings, on_tool_call=print_tool_call)
+    history_path = history.new_path()
     print(f"Asistent s nástroji (model {settings.model}). Napiš dotaz.")
-    print("Příkazy: /novy = nová konverzace, /konec = ukončit\n")
+    print(CHAT_HELP)
+
+    if resume:
+        conversations = history.list_conversations()
+        if conversations:
+            history_path = conversations[0].path
+            agent.messages = history.load(history_path)
+            print(f"  (pokračuji v poslední konverzaci – {history.summary(agent.messages)})\n")
+        else:
+            print("  (žádná uložená konverzace, začínám novou)\n")
 
     while True:
         try:
-            question = input("🧑 Ty: ").strip()
+            question = input("🧑 Ty: ").strip().lstrip("﻿")  # BOM z přesměrovaného vstupu
         except (EOFError, KeyboardInterrupt):
             print()
             break
         if not question:
             continue
-        if question.lower() in ("/konec", "/exit", "/quit"):
+        command, _, argument = question.lower().partition(" ")
+        if command in ("/konec", "/exit", "/quit"):
             break
-        if question.lower() in ("/novy", "/nový", "/new"):
+        if command in ("/pomoc", "/help"):
+            print(CHAT_HELP)
+            continue
+        if command in ("/novy", "/nový", "/new"):
             agent.reset()
+            history_path = history.new_path()
             print("  (začínáme novou konverzaci)\n")
+            continue
+        if command == "/historie":
+            _print_history_list()
+            continue
+        if command in ("/nacti", "/načti"):
+            conversations = history.list_conversations()[:20]
+            if not argument.strip().isdigit() or not 1 <= int(argument) <= len(conversations):
+                print("  Použití: /nacti N (číslo z /historie)\n")
+                continue
+            history_path = conversations[int(argument) - 1].path
+            agent.messages = history.load(history_path)
+            print(f"  (načteno – {history.summary(agent.messages)})\n")
+            continue
+        if command.startswith("/"):
+            print(f"  Neznámý příkaz {command}.\n{CHAT_HELP}")
             continue
 
         try:
@@ -151,6 +203,11 @@ def cmd_chat(settings: Settings) -> int:
         print(f"\n🤖 {result.answer}\n")
         print_summary(result, settings)
         print()
+
+        try:
+            history.save(history_path, agent.messages, settings.model)
+        except OSError as exc:
+            print(f"  ⚠️ Historii se nepodařilo uložit: {exc}\n")
 
     print("Měj se! 👋")
     return 0
@@ -204,7 +261,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tool-agent", description="LLM asistent s nástroji.")
     parser.add_argument("-v", "--verbose", action="store_true", help="podrobný log do terminálu")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("chat", help="interaktivní chat")
+    chat = commands.add_parser("chat", help="interaktivní chat (konverzace se ukládají)")
+    chat.add_argument(
+        "--pokracuj", action="store_true", help="navázat na poslední uloženou konverzaci"
+    )
     ask = commands.add_parser("ask", help="jeden dotaz")
     ask.add_argument("question", nargs="+", help="text dotazu")
     scenarios = commands.add_parser("scenarios", help="spustí testovací scénáře (volá API)")
@@ -221,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "ask":
         return cmd_ask(settings, " ".join(args.question))
     if args.command == "chat":
-        return cmd_chat(settings)
+        return cmd_chat(settings, resume=args.pokracuj)
     return cmd_scenarios(settings, args.only)
 
 
