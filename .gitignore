@@ -1,0 +1,16 @@
+# Tajné údaje – NIKDY necommitovat
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Lokální data aplikace
+history/
+logs/
+
+# Editor / OS
+.vscode/
+.DS_Store
