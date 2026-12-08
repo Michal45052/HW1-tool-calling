@@ -190,3 +190,61 @@ def test_outfit_passes_time_to_tool(client, monkeypatch):
     response = client.post("/api/outfit", json={"city": " Praha ", "hour": 18, "duration_hours": 2})
     assert response.status_code == 200
     assert seen == {"city": "Praha", "country_code": None, "day_offset": 0, "hour": 18, "duration_hours": 2}
+
+
+# ------------------------------------------------------------- historie na webu
+
+def _chat(client, session=SESSION):
+    return parse_sse(client.post("/api/chat", json={"session_id": session, "message": "Kolik je 2+2?"}).text)
+
+
+def test_history_list_open_and_continue(tmp_path, monkeypatch):
+    monkeypatch.setattr(history, "HISTORY_DIR", tmp_path / "history")
+    app = create_app(SETTINGS, agent_factory=lambda: Agent(
+        SETTINGS, client=ScriptedClient(calculator_then_answer() * 2)))
+    client = TestClient(app)
+    answer = [d for e, d in _chat(client) if e == "answer"][0]
+    name = answer["conversation"]
+
+    listed = client.get("/api/history").json()
+    assert listed == [{"name": name, "updated": listed[0]["updated"],
+                       "first_question": "Kolik je 2+2?", "questions": 1}]
+
+    # jiná záložka prohlížeče otevře uloženou konverzaci
+    opened = client.post("/api/history/open", json={"session_id": "jinazalozka1", "name": name}).json()
+    assert opened["name"] == name
+    turn = opened["turns"][0]
+    assert turn["question"] == "Kolik je 2+2?"
+    assert turn["answer"] == "2 + 2 = **4**"
+    assert turn["tools"][0]["name"] == "calculate"
+    assert '"result": 4' in turn["tools"][0]["output"]
+
+    # pokračování se uloží do stejného souboru
+    _chat(client, session="jinazalozka1")
+    assert client.get("/api/history").json()[0]["questions"] == 2
+
+
+def test_history_delete(client):
+    name = [d for e, d in _chat(client) if e == "answer"][0]["conversation"]
+    assert client.delete(f"/api/history/{name}").json() == {"ok": True}
+    assert client.get("/api/history").json() == []
+    assert client.delete(f"/api/history/{name}").status_code == 404
+
+
+@pytest.mark.parametrize("name", ["..%2F.env", "agent.log", "2026-12-08_23-04-07.txt"])
+def test_history_rejects_bad_names(client, name):
+    assert client.delete(f"/api/history/{name}").status_code in (400, 404)
+    response = client.post("/api/history/open", json={"session_id": SESSION, "name": name})
+    assert response.status_code in (400, 404)
+
+
+def test_queen_endpoint(client):
+    data = client.post("/api/queen", json={"mood": "radost"}).json()
+    assert data["mood"] == "radost" and data["title"]
+    again = client.post("/api/queen", json={"mood": "radost", "exclude": [data["title"]]}).json()
+    assert again["title"] != data["title"]
+
+
+def test_queen_endpoint_unknown_mood(client):
+    response = client.post("/api/queen", json={"mood": "nudná"})
+    assert response.status_code == 400

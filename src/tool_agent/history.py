@@ -80,3 +80,48 @@ def summary(messages: list[dict]) -> str:
     count = len(questions)
     word = "dotaz" if count == 1 else "dotazy" if 2 <= count <= 4 else "dotazů"
     return f"{count} {word}, poslední: „{questions[-1]}“"
+
+
+# ---------------------------------------------------------------- pro web
+
+def is_conversation_name(name: str) -> bool:
+    """Jen názvy, které vytváří new_path() – brání zápisu/mazání mimo složku history/."""
+    try:
+        datetime.strptime(name, "%Y-%m-%d_%H-%M-%S.json")
+    except ValueError:
+        return False
+    return True
+
+
+def delete(path: Path) -> None:
+    path.unlink(missing_ok=True)
+
+
+def transcript(messages: list[dict]) -> list[dict]:
+    """Uložené zprávy → kola pro zobrazení: otázka, volané nástroje, odpověď."""
+    turns: list[dict] = []
+    pending: dict[str, dict] = {}  # tool_use_id → volání čekající na výsledek
+    for message in to_jsonable(messages):
+        content = message["content"]
+        if message["role"] == "user" and isinstance(content, str):
+            turns.append({"question": content, "tools": [], "answer": ""})
+            continue
+        if not turns or not isinstance(content, list):
+            continue
+        turn = turns[-1]
+        for block in content:
+            kind = block.get("type")
+            if kind == "tool_use":
+                pending[block["id"]] = {"name": block["name"], "input": block.get("input", {})}
+            elif kind == "text" and message["role"] == "assistant":
+                turn["answer"] = (turn["answer"] + "\n\n" + block["text"]).strip()
+            elif kind == "tool_result":
+                call = pending.pop(block.get("tool_use_id"), {"name": "?", "input": {}})
+                output = block.get("content", "")
+                if isinstance(output, list):  # výsledek může být i seznam textových bloků
+                    output = "\n".join(part.get("text", "") for part in output)
+                turn["tools"].append(
+                    {**call, "output": output, "is_error": bool(block.get("is_error")),
+                     "duration_ms": None}
+                )
+    return turns

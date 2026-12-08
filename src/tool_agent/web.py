@@ -69,6 +69,16 @@ class OutfitSimulation(BaseModel):
     sun: bool = False
 
 
+class QueenRequest(BaseModel):
+    mood: str = Field(max_length=20)
+    exclude: list[str] = Field(default_factory=list, max_length=50)
+
+
+class OpenRequest(BaseModel):
+    session_id: str = Field(min_length=8, max_length=64)
+    name: str = Field(max_length=40)
+
+
 class ResetRequest(BaseModel):
     session_id: str = Field(min_length=8, max_length=64)
 
@@ -128,6 +138,51 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
             session.history_path = history.new_path()
         return {"ok": True}
 
+    # ------------------------------------------------------------ historie
+    def history_file(name: str) -> Path:
+        if not history.is_conversation_name(name):
+            raise HTTPException(400, "Neplatný název konverzace.")
+        path = history.HISTORY_DIR / name
+        if not path.is_file():
+            raise HTTPException(404, "Konverzace neexistuje (možná byla smazána).")
+        return path
+
+    @app.get("/api/history")
+    def list_history() -> list[dict]:
+        return [
+            {"name": c.path.name, "updated": c.updated, "first_question": c.first_question,
+             "questions": c.questions}
+            for c in history.list_conversations()
+        ]
+
+    @app.post("/api/history/open")
+    def open_history(request: OpenRequest) -> dict:
+        path = history_file(request.name)
+        session = get_session(request.session_id)
+        if not session.lock.acquire(blocking=False):
+            raise HTTPException(409, "Agent ještě zpracovává předchozí dotaz.")
+        try:
+            messages = history.load(path)
+            session.agent.reset()
+            session.agent.messages.extend(messages)
+            session.history_path = path  # další dotazy se uloží do stejného souboru
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(500, f"Konverzaci se nepodařilo načíst: {exc}") from None
+        finally:
+            session.lock.release()
+        return {"name": path.name, "turns": history.transcript(messages)}
+
+    @app.delete("/api/history/{name}")
+    def delete_history(name: str) -> dict:
+        path = history_file(name)
+        history.delete(path)
+        with sessions_lock:  # kdo měl smazanou konverzaci otevřenou, začne novou
+            for session in sessions.values():
+                if session.history_path == path:
+                    session.agent.reset()
+                    session.history_path = history.new_path()
+        return {"ok": True}
+
     @app.post("/api/magic-ball")
     def magic_ball(request: MagicBallRequest) -> dict:
         """Záložka „Věštecká koule“: volá nástroj přímo, bez LLM (zdarma a hned)."""
@@ -149,6 +204,16 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
             raise HTTPException(400, str(exc)) from None
         except ValidationError:
             raise HTTPException(400, "Zadej název města (aspoň 2 znaky).") from None
+
+    @app.post("/api/queen")
+    def queen(request: QueenRequest) -> dict:
+        """Záložka „Queen“: nástroj queen_song napřímo, bez LLM."""
+        try:
+            return TOOLS_BY_NAME["queen_song"].run(request.model_dump())
+        except ToolError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except ValidationError:
+            raise HTTPException(400, "Neznámá nálada.") from None
 
     @app.post("/api/outfit/simulate")
     def outfit_simulate(request: OutfitSimulation) -> dict:
@@ -192,6 +257,7 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
                             "tokens": result.input_tokens + result.output_tokens,
                             "cost_usd": estimate_cost(result, model),
                             "model": model,
+                            "conversation": session.history_path.name,
                         },
                     )
                 )
