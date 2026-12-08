@@ -14,3 +14,6 @@ logs/
 # Editor / OS
 .vscode/
 .DS_Store
+
+# Osobní poznámky
+POZNAMKY.md
