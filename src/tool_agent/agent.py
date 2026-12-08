@@ -12,6 +12,7 @@ Agent nezná konkrétní nástroje – dostane je jako seznam objektů Tool.
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -66,12 +67,19 @@ class AgentResult:
 
 
 class Agent:
-    def __init__(self, settings: Settings, tools: list[Tool] = ALL_TOOLS, client=None):
+    def __init__(
+        self,
+        settings: Settings,
+        tools: list[Tool] = ALL_TOOLS,
+        client=None,
+        on_tool_call: Callable[[ToolCall], None] | None = None,
+    ):
         self.settings = settings
         self.client = client or anthropic.Anthropic()  # klíč si SDK vezme z ANTHROPIC_API_KEY
         self.tools = {tool.name: tool for tool in tools}
         self.tool_schemas = [tool.schema() for tool in tools]
         self.messages: list[dict] = []  # historie konverzace (navazující dotazy ji sdílejí)
+        self.on_tool_call = on_tool_call  # volitelné: hlásí každé volání nástroje (pro výpis v CLI)
 
     def reset(self) -> None:
         self.messages = []
@@ -79,7 +87,18 @@ class Agent:
     # ------------------------------------------------------------------ smyčka
 
     def ask(self, question: str) -> AgentResult:
+        log.info("Dotaz uživatele: %s", question)
+        checkpoint = len(self.messages)
         self.messages.append({"role": "user", "content": question})
+        try:
+            return self._run()
+        except BaseException:
+            # Selhalo API (síť, limit...) nebo uživatel stiskl Ctrl+C: vrátíme historii
+            # do stavu před dotazem, aby šlo v konverzaci normálně pokračovat.
+            del self.messages[checkpoint:]
+            raise
+
+    def _run(self) -> AgentResult:
         result = AgentResult(answer="")
 
         for step in range(1, self.settings.max_steps + 1):
@@ -104,6 +123,8 @@ class Agent:
                     result_block, call = self._execute_tool(block)
                     tool_results.append(result_block)
                     result.tool_calls.append(call)
+                    if self.on_tool_call:
+                        self.on_tool_call(call)
 
             # Všechny výsledky jdou zpět v JEDNÉ zprávě role "user".
             self.messages.append({"role": "user", "content": tool_results})
@@ -189,21 +210,3 @@ def _format_validation_error(exc: ValidationError) -> str:
         location = ".".join(str(item) for item in error["loc"]) or "vstup"
         parts.append(f"{location}: {error['msg']}")
     return "; ".join(parts)
-
-
-if __name__ == "__main__":
-    # Dočasné ruční spuštění pro krok 2:  uv run python -m tool_agent.agent "dotaz"
-    import sys
-
-    from .config import load_settings
-
-    logging.basicConfig(level=logging.INFO, format="  [log] %(message)s")
-    for noisy in ("httpx", "httpx2", "httpcore", "httpcore2"):  # technické logy HTTP knihovny
-        logging.getLogger(noisy).setLevel(logging.WARNING)
-    agent = Agent(load_settings())
-    answer = agent.ask(" ".join(sys.argv[1:]) or "Kolik je 17 * 23?")
-    print("\nODPOVĚĎ:", answer.answer)
-    print(
-        f"(volání LLM: {answer.llm_calls}, nástroje: {len(answer.tool_calls)}, "
-        f"tokeny: {answer.input_tokens} in / {answer.output_tokens} out)"
-    )
