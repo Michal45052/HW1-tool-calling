@@ -59,6 +59,10 @@ def test_invalid_arguments_rejected_by_pydantic(bad_input):
         calc.run(bad_input)
 
 
+def test_float_noise_is_rounded():
+    assert calc.run({"expression": "15 / 100 * 2499"})["result"] == 374.85
+
+
 def test_schema_for_api():
     schema = calc.schema()
     assert schema["name"] == "calculate"

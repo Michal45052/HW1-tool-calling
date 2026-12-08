@@ -94,8 +94,10 @@ def calculate(args: CalculateInput) -> dict:
 
     if isinstance(result, float) and not math.isfinite(result):
         raise ToolError("Výsledek není konečné číslo.")
-    if isinstance(result, float) and result.is_integer() and abs(result) < 1e15:
-        result = int(result)  # 4.0 → 4 (hezčí výstup)
+    if isinstance(result, float):
+        result = round(result, 10)  # 374.84999999999997 → 374.85 (nepřesnost desetinných čísel)
+        if result.is_integer() and abs(result) < 1e15:
+            result = int(result)  # 4.0 → 4 (hezčí výstup)
 
     return {"expression": args.expression, "result": result}
 
