@@ -1,0 +1,134 @@
+[
+  {
+    "id": 1,
+    "name": "Stánek s limonádou",
+    "category": "jídlo a pití",
+    "price": 50000,
+    "monthly_income": 15000,
+    "monthly_costs": 6000,
+    "employees": 1,
+    "unlock_level": 1,
+    "description": "Klasika na rohu ulice, ideální první investice."
+  },
+  {
+    "id": 2,
+    "name": "Food truck",
+    "category": "jídlo a pití",
+    "price": 450000,
+    "monthly_income": 95000,
+    "monthly_costs": 55000,
+    "employees": 2,
+    "unlock_level": 2,
+    "description": "Pojízdná kuchyně, která jezdí tam, kde jsou lidé."
+  },
+  {
+    "id": 3,
+    "name": "Kavárna",
+    "category": "jídlo a pití",
+    "price": 900000,
+    "monthly_income": 160000,
+    "monthly_costs": 105000,
+    "employees": 4,
+    "unlock_level": 3,
+    "description": "Útulné místo s výběrovou kávou a domácími dorty."
+  },
+  {
+    "id": 4,
+    "name": "Pizzerie",
+    "category": "jídlo a pití",
+    "price": 1500000,
+    "monthly_income": 260000,
+    "monthly_costs": 175000,
+    "employees": 7,
+    "unlock_level": 4,
+    "description": "Pec na dřevo a rozvoz po celém městě."
+  },
+  {
+    "id": 5,
+    "name": "Myčka aut",
+    "category": "služby",
+    "price": 2200000,
+    "monthly_income": 210000,
+    "monthly_costs": 120000,
+    "employees": 3,
+    "unlock_level": 4,
+    "description": "Automatická linka s nízkými nároky na personál."
+  },
+  {
+    "id": 6,
+    "name": "Fitness centrum",
+    "category": "služby",
+    "price": 3800000,
+    "monthly_income": 420000,
+    "monthly_costs": 290000,
+    "employees": 8,
+    "unlock_level": 5,
+    "description": "Posilovna, skupinové lekce a pravidelný příjem z permanentek."
+  },
+  {
+    "id": 7,
+    "name": "Bowling",
+    "category": "zábava",
+    "price": 5500000,
+    "monthly_income": 520000,
+    "monthly_costs": 360000,
+    "employees": 10,
+    "unlock_level": 6,
+    "description": "Osm drah, bar a firemní večírky každý pátek."
+  },
+  {
+    "id": 8,
+    "name": "Kino",
+    "category": "zábava",
+    "price": 8000000,
+    "monthly_income": 750000,
+    "monthly_costs": 520000,
+    "employees": 15,
+    "unlock_level": 6,
+    "description": "Tři sály, popcorn a premiéry blockbusterů."
+  },
+  {
+    "id": 9,
+    "name": "Herní studio",
+    "category": "technologie",
+    "price": 15000000,
+    "monthly_income": 1700000,
+    "monthly_costs": 1300000,
+    "employees": 25,
+    "unlock_level": 7,
+    "description": "Vývoj vlastních her – vysoké náklady, ale velký potenciál."
+  },
+  {
+    "id": 10,
+    "name": "Hotel",
+    "category": "ubytování",
+    "price": 25000000,
+    "monthly_income": 2100000,
+    "monthly_costs": 1450000,
+    "employees": 40,
+    "unlock_level": 8,
+    "description": "Čtyřhvězdičkový hotel v centru se 120 pokoji."
+  },
+  {
+    "id": 11,
+    "name": "Továrna na čokoládu",
+    "category": "výroba",
+    "price": 40000000,
+    "monthly_income": 3600000,
+    "monthly_costs": 2500000,
+    "employees": 60,
+    "unlock_level": 9,
+    "description": "Vlastní výroba a export sladkostí do celé Evropy."
+  },
+  {
+    "id": 12,
+    "name": "Zábavní park",
+    "category": "zábava",
+    "price": 120000000,
+    "monthly_income": 9500000,
+    "monthly_costs": 6800000,
+    "employees": 150,
+    "unlock_level": 10,
+    "description": "Horské dráhy, atrakce a vrchol každého tycoon impéria."
+  }
+]
