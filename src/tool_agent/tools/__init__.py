@@ -4,7 +4,7 @@ Nový nástroj = nový soubor s objektem TOOL + jeden řádek do ALL_TOOLS.
 Hlavní logika aplikace (agent.py) o konkrétních nástrojích nic neví.
 """
 
-from . import calculator, chance, currency, dates, tycoon
+from . import calculator, chance, currency, dates, name_days, tycoon
 from .base import Tool, ToolError
 
 ALL_TOOLS: list[Tool] = [
@@ -13,6 +13,7 @@ ALL_TOOLS: list[Tool] = [
     *dates.TOOLS,
     tycoon.TOOL,
     *chance.TOOLS,
+    name_days.TOOL,
 ]
 
 TOOLS_BY_NAME: dict[str, Tool] = {tool.name: tool for tool in ALL_TOOLS}
