@@ -63,10 +63,11 @@ def _short(value, limit: int = 40) -> str:
 
 def print_tool_call(call: ToolCall) -> None:
     args = ", ".join(f"{key}={_short(value)}" for key, value in call.input.items())
+    duration = f"{call.duration_ms:.0f} ms"
     if call.is_error:
-        print(f"  🔧 {call.name}({args}) ✗ {_short(call.output, 90)}")
+        print(f"  🔧 {call.name}({args}) ✗ {duration} · {_short(call.output, 90)}")
     else:
-        print(f"  🔧 {call.name}({args}) ✓")
+        print(f"  🔧 {call.name}({args}) ✓ {duration}")
 
 
 def estimate_cost(result: AgentResult, model: str) -> float | None:

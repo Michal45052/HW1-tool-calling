@@ -64,7 +64,7 @@ def test_print_tool_call(capsys):
     print_tool_call(ToolCall("convert_currency", {"from_currency": "ABC"}, "Chyba: X", True, 1.0))
     out = capsys.readouterr().out
     assert "weather(city=Praha) ✓" in out
-    assert "convert_currency(from_currency=ABC) ✗ Chyba: X" in out
+    assert "convert_currency(from_currency=ABC) ✗ 1 ms · Chyba: X" in out
 
 
 def test_estimate_cost():

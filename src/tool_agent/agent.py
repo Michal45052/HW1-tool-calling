@@ -13,6 +13,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -43,6 +44,7 @@ Pokud chybu způsobil špatně zadaný vstup a dokážeš ho opravit, zkus nást
 # zopakovat dotaz na záložním modelu. U ostatních se parametr neposílá.
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2"}
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+MAX_PARALLEL_TOOLS = 8  # kolik nástrojů může běžet současně
 
 
 @dataclass
@@ -117,17 +119,12 @@ class Agent:
                 log.info("Hotovo (stop_reason=%s) po %d volání LLM", response.stop_reason, step)
                 return result
 
-            tool_results = []
-            for block in response.content:
-                if block.type == "tool_use":
-                    result_block, call = self._execute_tool(block)
-                    tool_results.append(result_block)
-                    result.tool_calls.append(call)
-                    if self.on_tool_call:
-                        self.on_tool_call(call)
+            tool_uses = [block for block in response.content if block.type == "tool_use"]
+            executed = self._execute_tools(tool_uses)
+            result.tool_calls.extend(call for _, call in executed)
 
-            # Všechny výsledky jdou zpět v JEDNÉ zprávě role "user".
-            self.messages.append({"role": "user", "content": tool_results})
+            # Všechny výsledky jdou zpět v JEDNÉ zprávě role "user" (ve stejném pořadí jako požadavky).
+            self.messages.append({"role": "user", "content": [block for block, _ in executed]})
 
         log.warning("Dosažen limit %d volání LLM – zastavuji.", self.settings.max_steps)
         result.answer = (
@@ -155,6 +152,31 @@ class Agent:
                 **params, betas=[_FALLBACK_BETA], fallbacks="default"
             )
         return self.client.messages.create(**params)
+
+    def _execute_tools(self, blocks: list) -> list[tuple[dict, ToolCall]]:
+        """Spustí nástroje; když jich model chce víc najednou, běží současně ve vláknech.
+
+        Nezávislé nástroje (např. počasí pro Prahu a Řím) tak na sebe nečekají.
+        Výsledky se vrací ve stejném pořadí, v jakém o ně model požádal.
+        """
+        if len(blocks) == 1:
+            executed = [self._execute_tool(blocks[0])]
+            self._report(executed[0][1])
+            return executed
+
+        log.info("Spouštím %d nástroje paralelně", len(blocks))
+        results: list[tuple[dict, ToolCall] | None] = [None] * len(blocks)
+        with ThreadPoolExecutor(max_workers=min(len(blocks), MAX_PARALLEL_TOOLS)) as pool:
+            futures = {pool.submit(self._execute_tool, block): i for i, block in enumerate(blocks)}
+            for future in as_completed(futures):  # hlásíme v pořadí, jak nástroje doběhnou
+                index = futures[future]
+                results[index] = future.result()  # _execute_tool výjimky nevyhazuje
+                self._report(results[index][1])
+        return results
+
+    def _report(self, call: ToolCall) -> None:
+        if self.on_tool_call:
+            self.on_tool_call(call)
 
     def _execute_tool(self, block) -> tuple[dict, ToolCall]:
         """Spustí jeden nástroj. Nikdy nevyhodí výjimku – chyba se vrátí modelu s is_error=True."""
