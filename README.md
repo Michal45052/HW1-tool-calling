@@ -10,7 +10,7 @@ Ovládá se přes příkazovou řádku nebo přes webové rozhraní.
 | Požadavek | Kde v projektu |
 |---|---|
 | Kompletní tool-calling smyčka | `src/tool_agent/agent.py`: `Agent._run()` |
-| Alespoň 3 nástroje | **14 nástrojů** v `src/tool_agent/tools/` |
+| Alespoň 3 nástroje | **13 nástrojů** v `src/tool_agent/tools/` |
 | Dotaz vyžadující více nástrojů | scénář 4 (katalog → měna → kalkulačka) |
 | Validace vstupů | Pydantic modely u každého nástroje (`extra="forbid"`, rozsahy, regexy, výčty) |
 | Ošetření chyb, LLM na chybu reaguje | chyba se vrátí modelu jako `tool_result` s `is_error: true` (scénář 5) |
@@ -19,7 +19,7 @@ Ovládá se přes příkazovou řádku nebo přes webové rozhraní.
 | API klíč není v kódu | jen v `.env` (je v `.gitignore`), vzor je v `.env.example` |
 | 5+ testovacích dotazů | **9 scénářů** (`uv run tool-agent scenarios`) |
 
-**Bonusy:** testy (221, bez internetu i bez API), Pydantic, logování (`logs/agent.log`), CLI,
+**Bonusy:** testy (204, bez internetu i bez API), Pydantic, logování (`logs/agent.log`), CLI,
 webové rozhraní s živým průběhem, historie konverzací, paralelní volání nástrojů a externí API
 (ČNB, Open-Meteo).
 
@@ -92,7 +92,6 @@ Externí služby, které nástroje volají, nepotřebují žádný klíč:
 | `name_days` | kdo má kdy svátek / kdy slaví dané jméno (i bez diakritiky, s návrhy) | `data/name_days.json` (stažené ze svatky.adresa.info) |
 | `weather` | aktuální počasí a předpověď na 1–7 dní | **API Open-Meteo** |
 | `outfit_advice` | co si vzít na sebe podle předpovědi, volitelně jen pro čas, kdy je člověk venku | Open-Meteo + pevná pravidla |
-| `queen_song` | píseň od Queen podle nálady (8 nálad) a odkaz na vyhledávání na YouTube | `data/queen_songs.json` (40 písní, bez textů) |
 
 Každý nástroj je objekt `Tool` (`tools/base.py`). Má název, popis pro model, Pydantic model
 vstupu a funkci. JSON schéma pro API se generuje přímo z Pydantic modelu, takže popis
@@ -119,7 +118,6 @@ očekávaná chyba. Poslední běh prošel 9/9, za zhruba 0,23 $ se Sonnet 5.5.
 Další dotazy na vyzkoušení:
 
 - *Co si mám zítra v 18 hodin vzít na sebe v Brně? Budu venku 2 hodiny.* → `outfit_advice` s časem
-- *Všechno mě dneska štve, doporuč mi něco od Queen.* → `queen_song` s náladou `vztek`, na „dej jinou“ s `exclude`
 - *Jaké je počasí v Praze, Brně a Ostravě?* → 3× `weather` paralelně
 - *Kdy má svátek Míša?* → `name_days` pro Michal i Michaela
 
@@ -129,7 +127,7 @@ Další dotazy na vyzkoušení:
 uživatel ──► Agent.ask()
                │
                ▼
-        ┌─► LLM (messages + definice 14 nástrojů)
+        ┌─► LLM (messages + definice 13 nástrojů)
         │      │ stop_reason == "tool_use"?
         │      ├─ ne  ──► finální odpověď
         │      ▼ ano
@@ -158,18 +156,17 @@ uživatel ──► Agent.ask()
 
 ## Webové rozhraní
 
-`uv run tool-agent web` otevře prohlížeč na `http://127.0.0.1:8000`. Rozhraní má 4 záložky:
+`uv run tool-agent web` otevře prohlížeč na `http://127.0.0.1:8000`. Rozhraní má 3 záložky:
 
 - **💬 Chat:** živě ukazuje, který nástroj se právě volá a s jakými argumenty. Každou kartu
   nástroje jde rozbalit (vstup a výstup). U odpovědi je počet volání LLM, tokeny a odhad ceny.
   Model jde přepnout (Sonnet 5.5 / Haiku 5.5). Panel **🕘 Historie** slouží k otevření
   a smazání uložených konverzací.
-- **🔮 Koule:** věštecká koule s animací. Stejnou otázku v jedné session nejde položit dvakrát.
+- **🔮 Věštba:** věštecká koule s animací. Stejnou otázku v jedné session nejde položit dvakrát.
 - **👕 Co na sebe:** doporučení oblečení podle předpovědi pro zvolený den a čas, nebo
   režim „Vyzkoušej si“ s posuvníkem teploty.
-- **🎸 Queen:** výběr nálady → píseň od Queen.
 
-Záložky Koule, Co na sebe a Queen volají nástroje **přímo, bez LLM**. Jsou proto zdarma
+Záložky Věštba a Co na sebe volají nástroje **přímo, bez LLM**. Jsou proto zdarma
 a hned. V chatu stejné nástroje používá Claude sám.
 
 ## Struktura projektu
@@ -183,7 +180,7 @@ src/tool_agent/
 ├── history.py      # ukládání / načítání / mazání konverzací
 ├── scenarios.py    # 9 testovacích scénářů s automatickou kontrolou
 ├── static/index.html   # celé webové rozhraní (HTML + CSS + JS v jednom souboru)
-├── data/           # tycoon katalog, jmeniny, písně Queen (JSON)
+├── data/           # tycoon katalog, jmeniny (JSON)
 └── tools/          # jeden soubor = jeden nebo více nástrojů + registr ALL_TOOLS
 tests/              # pytest – falešný model, falešná API, žádné náklady
 scripts/download_name_days.py   # jednorázové stažení dat jmenin
@@ -192,7 +189,7 @@ scripts/download_name_days.py   # jednorázové stažení dat jmenin
 ## Testy
 
 ```bash
-uv run pytest       # 221 testů za ~7 s
+uv run pytest       # 204 testů za ~7 s
 ```
 
 Testy nevolají skutečné API ani internet. Model nahrazuje skriptovaný falešný klient,

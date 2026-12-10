@@ -237,14 +237,3 @@ def test_history_rejects_bad_names(client, name):
     response = client.post("/api/history/open", json={"session_id": SESSION, "name": name})
     assert response.status_code in (400, 404)
 
-
-def test_queen_endpoint(client):
-    data = client.post("/api/queen", json={"mood": "radost"}).json()
-    assert data["mood"] == "radost" and data["title"]
-    again = client.post("/api/queen", json={"mood": "radost", "exclude": [data["title"]]}).json()
-    assert again["title"] != data["title"]
-
-
-def test_queen_endpoint_unknown_mood(client):
-    response = client.post("/api/queen", json={"mood": "nudná"})
-    assert response.status_code == 400

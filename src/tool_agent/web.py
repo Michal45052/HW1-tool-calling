@@ -69,11 +69,6 @@ class OutfitSimulation(BaseModel):
     sun: bool = False
 
 
-class QueenRequest(BaseModel):
-    mood: str = Field(max_length=20)
-    exclude: list[str] = Field(default_factory=list, max_length=50)
-
-
 class OpenRequest(BaseModel):
     session_id: str = Field(min_length=8, max_length=64)
     name: str = Field(max_length=40)
@@ -204,16 +199,6 @@ def create_app(settings: Settings, agent_factory: Callable[[], Agent] | None = N
             raise HTTPException(400, str(exc)) from None
         except ValidationError:
             raise HTTPException(400, "Zadej název města (aspoň 2 znaky).") from None
-
-    @app.post("/api/queen")
-    def queen(request: QueenRequest) -> dict:
-        """Záložka „Queen“: nástroj queen_song napřímo, bez LLM."""
-        try:
-            return TOOLS_BY_NAME["queen_song"].run(request.model_dump())
-        except ToolError as exc:
-            raise HTTPException(400, str(exc)) from None
-        except ValidationError:
-            raise HTTPException(400, "Neznámá nálada.") from None
 
     @app.post("/api/outfit/simulate")
     def outfit_simulate(request: OutfitSimulation) -> dict:

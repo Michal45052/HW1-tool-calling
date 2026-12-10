@@ -475,53 +475,6 @@
   .history-empty { color: var(--muted); font-size: 13.5px; padding: 12px 8px; }
   .drawer-foot { color: #6f7499; font-size: 11.5px; padding-top: 10px; border-top: 1px solid var(--line); }
 
-  /* ----------------------------------------------------------------- queen */
-  #queen-view { overflow-y: auto; align-items: center; padding: 26px 20px 40px; }
-  .jukebox { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .jukebox h2 {
-    font-size: 30px; margin: 0 0 4px; letter-spacing: -.5px;
-    background: linear-gradient(90deg, #fcd34d, #f472b6, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .jukebox .sub { color: var(--muted); margin: 0 0 20px; }
-  .moods { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
-  .mood {
-    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 10px; border-radius: 16px;
-    background: var(--glass); border: 1px solid var(--line); transition: transform .15s, background .15s, border-color .15s;
-  }
-  .mood:hover:not(:disabled) { transform: translateY(-3px); background: var(--glass-strong); border-color: rgba(244, 114, 182, .5); }
-  .mood.on { border-color: #f472b6; background: rgba(244, 114, 182, .14); }
-  .mood .me { font-size: 30px; }
-  .mood .ml { font-weight: 600; }
-  .mood .md { font-size: 12px; color: var(--muted); }
-  #queen-result { width: 100%; margin-top: 22px; }
-  .song {
-    display: flex; gap: 22px; align-items: center; text-align: left; padding: 20px; border-radius: 22px;
-    background: linear-gradient(135deg, rgba(244, 114, 182, .16), rgba(124, 107, 255, .14));
-    border: 1px solid rgba(244, 114, 182, .35); animation: rise .4s ease-out;
-  }
-  .vinyl {
-    flex: none; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center;
-    background: repeating-radial-gradient(circle, #111 0 3px, #1c1c1c 3px 5px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .6), inset 0 0 0 2px #000; animation: spin 4s linear infinite;
-  }
-  .vinyl::after { content: "👑"; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-    background: linear-gradient(135deg, #f472b6, #fbbf24); font-size: 20px; }
-  .song-info { flex: 1; min-width: 0; }
-  .song-title { font-size: 26px; font-weight: 800; line-height: 1.2; }
-  .song-meta { color: var(--muted); font-size: 13.5px; margin: 2px 0 10px; }
-  .song-why { font-size: 15px; margin-bottom: 14px; }
-  .song-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .yt {
-    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 14px; color: #fff; font-weight: 600;
-    text-decoration: none; background: linear-gradient(135deg, #ef4444, #db2777); box-shadow: 0 6px 18px rgba(239, 68, 68, .35);
-  }
-  .more { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); }
-  .more a { color: var(--text); text-decoration: none; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); }
-  .more a:hover { border-color: rgba(244, 114, 182, .5); }
-  .queen-msg { color: var(--muted); padding: 14px; }
-  .queen-msg.err { color: var(--warn); }
-  @media (max-width: 560px) { .song { flex-direction: column; text-align: center; } .song-actions { justify-content: center; } }
-
   @media (max-width: 760px) {
     header { flex-wrap: wrap; padding: 10px 14px; }
     .header-right .badge { display: none; }
@@ -540,9 +493,8 @@
   <button class="logo" id="home" type="button" title="Nová konverzace"><span class="logo-mark">✨</span><span class="title">Asistent s nástroji</span></button>
   <nav class="tabs">
     <button class="tab active" data-view="chat" type="button">💬 Chat</button>
-    <button class="tab" data-view="ball" type="button">🔮 Koule</button>
+    <button class="tab" data-view="ball" type="button">🔮 Věštba</button>
     <button class="tab" data-view="outfit" type="button">👕 Co na sebe</button>
-    <button class="tab" data-view="queen" type="button">🎸 Queen</button>
   </nav>
   <div class="header-right">
     <label class="model-pick" title="Který model Claude odpovídá. Haiku je levnější, Sonnet chytřejší.">
@@ -669,17 +621,6 @@
   </div>
 </section>
 
-<!-- =============================================================== QUEEN -->
-<section class="view" id="queen-view">
-  <div class="jukebox">
-    <h2>Písnička od Queen</h2>
-    <p class="sub">Jakou máš náladu? Vyber a já ti doporučím píseň od Queen. 🎸</p>
-    <div class="moods" id="moods"></div>
-    <div id="queen-result"></div>
-    <div class="disclaimer">Písně vybírá nástroj queen_song z ověřeného seznamu 40 písní. Tlačítko jen otevře vyhledávání písně na YouTube.</div>
-  </div>
-</section>
-
 <script>
 const EXAMPLES = [
   ["🧮", "Spočítej", "Kolik je 15 % z 2 499 Kč?"],
@@ -708,7 +649,6 @@ const TOOLS_UI = {
   name_days: ["💐", "Jmeniny", "Kdo má kdy svátek a kdy slaví konkrétní jméno."],
   weather: ["🌤️", "Počasí", "Aktuální počasí a předpověď na 7 dní pro jakékoli město."],
   outfit_advice: ["👕", "Co na sebe", "Poradí oblečení podle předpovědi a času, kdy jdeš ven."],
-  queen_song: ["🎸", "Písnička od Queen", "Podle tvé nálady doporučí píseň od skupiny Queen."],
 };
 
 const BALL_IDEAS = ["Dám si dneska pizzu?", "Vyjde mi zítřek?", "Mám jít večer ven?", "Vyhraje můj tým?"];
@@ -734,13 +674,13 @@ function el(tag, className, text) {
 function scrollDown() { $("scroll").scrollTop = $("scroll").scrollHeight; }
 
 // --------------------------------------------------------------------- záložky
-const VIEW_HASH = {chat: "", ball: "#koule", outfit: "#obleceni", queen: "#queen"};
+const VIEW_HASH = {chat: "", ball: "#vestba", outfit: "#obleceni"};
 function showView(name) {
   for (const tab of document.querySelectorAll(".tab")) tab.classList.toggle("active", tab.dataset.view === name);
   for (const view of Object.keys(VIEW_HASH)) $(`${view}-view`).classList.toggle("active", view === name);
   $("reset").style.visibility = name === "chat" ? "visible" : "hidden";
   window.history.replaceState(null, "", VIEW_HASH[name] || location.pathname);
-  ({chat: input, ball: $("ball-input"), outfit: $("outfit-city"), queen: $("moods").firstChild})[name]?.focus();
+  ({chat: input, ball: $("ball-input"), outfit: $("outfit-city")})[name]?.focus();
   if (name === "outfit" && !$("outfit-result").children.length && !$("forecast-panel").hidden) adviseForecast();
 }
 for (const tab of document.querySelectorAll(".tab")) tab.addEventListener("click", () => showView(tab.dataset.view));
@@ -1367,71 +1307,8 @@ for (const chip of document.querySelectorAll("[data-flag]")) {
   });
 }
 
-// ---------------------------------------------------------------------- queen
-// Volá nástroj queen_song přímo (bez Clauda). Už doporučené písně se neopakují.
-const MOODS = [
-  ["radost", "😄", "Radost", "mám dobrou náladu"], ["párty", "🕺", "Párty", "chci tančit a slavit"],
-  ["smutek", "😢", "Smutek", "je mi smutno"], ["vztek", "😤", "Vztek", "všechno mě štve"],
-  ["láska", "❤️", "Láska", "jsem zamilovaný/á"], ["motivace", "💪", "Motivace", "potřebuju povzbudit"],
-  ["klid", "🌙", "Klid", "chci vypnout"], ["ulítlá", "🤪", "Ulítlá", "mám bláznivou náladu"],
-];
-const queenSeen = {};
-
-async function pickMood(mood) {
-  for (const b of $("moods").children) b.classList.toggle("on", b.dataset.mood === mood);
-  queenSeen[mood] ??= [];
-  const r = await fetch("/api/queen", {method: "POST", headers: {"Content-Type": "application/json"},
-                                       body: JSON.stringify({mood, exclude: queenSeen[mood]})}).catch(() => null);
-  const data = r ? await r.json().catch(() => ({})) : {detail: "Spojení se serverem selhalo."};
-  if (!r || !r.ok) {
-    const box = el("div", "queen-msg err", "🎸 " + (typeof data.detail === "string" ? data.detail : "Něco se pokazilo."));
-    const again = el("button", "ghost small", "↺ Začít znovu");
-    again.type = "button";
-    again.style.marginLeft = "10px";
-    again.addEventListener("click", () => { queenSeen[mood] = []; pickMood(mood); });
-    box.append(again);
-    $("queen-result").replaceChildren(box);
-    return;
-  }
-  queenSeen[mood].push(data.title);
-  const song = el("div", "song");
-  const info = el("div", "song-info");
-  const yt = el("a", "yt", "🔎 Najít na YouTube");
-  yt.href = data.youtube_search;
-  yt.target = "_blank";
-  yt.rel = "noopener noreferrer";
-  const other = el("button", "ghost", "🔀 Jinou");
-  other.type = "button";
-  other.addEventListener("click", () => pickMood(mood));
-  const actions = el("div", "song-actions");
-  actions.append(yt, other);
-  info.append(el("div", "song-title", data.title), el("div", "song-meta", `💿 ${data.album} · ${data.year}`),
-              el("div", "song-why", data.why), actions);
-  song.append(el("div", "vinyl"), info);
-  const more = el("div", "more");
-  if (data.other_songs_for_this_mood.length) more.append(el("span", "", "Další tipy:"));
-  for (const title of data.other_songs_for_this_mood) {
-    const link = el("a", "", title);
-    link.href = `https://www.youtube.com/results?search_query=${encodeURIComponent("Queen " + title)}`;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    more.append(link);
-  }
-  $("queen-result").replaceChildren(song, more);
-}
-
-for (const [mood, emoji, label, desc] of MOODS) {
-  const button = el("button", "mood");
-  button.type = "button";
-  button.dataset.mood = mood;
-  button.append(el("span", "me", emoji), el("span", "ml", label), el("span", "md", desc));
-  button.addEventListener("click", () => pickMood(mood));
-  $("moods").append(button);
-}
-
 if (currentConversation) openConversation(currentConversation, {restoring: true});  // po F5
-if (location.hash === "#queen") showView("queen");
-if (location.hash === "#koule") showView("ball");
+if (location.hash === "#vestba") showView("ball");
 if (location.hash === "#obleceni") showView("outfit");
 </script>
 </body>
