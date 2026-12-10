@@ -19,7 +19,7 @@ Ovládá se přes příkazovou řádku nebo přes webové rozhraní.
 | API klíč není v kódu | jen v `.env` (je v `.gitignore`), vzor je v `.env.example` |
 | 5+ testovacích dotazů | **9 scénářů** (`uv run tool-agent scenarios`) |
 
-**Bonusy:** testy (204, bez internetu i bez API), Pydantic, logování (`logs/agent.log`), CLI,
+**Bonusy:** testy (205, bez internetu i bez API), Pydantic, logování (`logs/agent.log`), CLI,
 webové rozhraní s živým průběhem, historie konverzací, paralelní volání nástrojů a externí API
 (ČNB, Open-Meteo).
 
@@ -189,7 +189,7 @@ scripts/download_name_days.py   # jednorázové stažení dat jmenin
 ## Testy
 
 ```bash
-uv run pytest       # 204 testů za ~7 s
+uv run pytest       # 205 testů za ~7 s
 ```
 
 Testy nevolají skutečné API ani internet. Model nahrazuje skriptovaný falešný klient,

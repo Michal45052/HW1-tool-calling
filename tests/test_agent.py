@@ -6,6 +6,8 @@ přesně otestovat, co program udělá s tool_use, chybami a limitem kroků.
 
 from types import SimpleNamespace
 
+import pytest
+
 from tool_agent.agent import Agent
 from tool_agent.config import Settings
 
@@ -40,7 +42,10 @@ class FakeClient:
     def _create(self, **params):
         # uložíme kopii zpráv, jak vypadaly v okamžiku volání
         self.requests.append({**params, "messages": list(params["messages"])})
-        return self.responses.pop(0)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):  # simulace výpadku API
+            raise response
+        return response
 
 
 def last_tool_results(client):
@@ -140,3 +145,20 @@ def test_conversation_history_is_kept():
     sent_messages = client.requests[-1]["messages"]
     assert sent_messages[0]["content"] == "Ahoj, jmenuji se Michal."
     assert len(sent_messages) == 3  # user, assistant, user
+
+
+def test_api_failure_rolls_back_history():
+    """Když API uprostřed dotazu selže, historie se vrátí do stavu před dotazem."""
+    client = FakeClient([
+        text_response("Ahoj!"),
+        tool_response(("t1", "calculate", {"expression": "2+2"})),
+        ConnectionError("API je nedostupné"),
+    ])
+    agent = Agent(SETTINGS, client=client)
+    agent.ask("Ahoj")
+    before = list(agent.messages)
+
+    with pytest.raises(ConnectionError):
+        agent.ask("Kolik je 2+2?")
+
+    assert agent.messages == before  # žádná rozbitá polovina konverzace nezůstala
